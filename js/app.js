@@ -12,15 +12,24 @@
 
   /* ====================== ÉTAT ====================== */
   const DEFAULT = {
-    v: 1, name: "", onboarded: false, current: "pt", theme: "pro",
+    v: 2, name: "", onboarded: false, current: "pt", theme: "bases",
     settings: { sound: true, slow: false, goal: 50, look: "auto", motion: true },
     langs: {}, activity: {}, streak: { count: 0, last: null, best: 0 }, badges: {}
   };
   let S = load();
+  if ((S.v || 1) < 2) { S.v = 2; S.theme = "bases"; }
   function load() {
     try { const raw = localStorage.getItem(KEY); if (raw) return Object.assign(structuredClone(DEFAULT), JSON.parse(raw)); } catch (e) { }
     return structuredClone(DEFAULT);
   }
+  const THEMES = [
+    { k: "bases", label: "🌱 Les bases", title: "Les bases 🌱", desc: "On part de zéro : saluer, compter, parler de toi, de ta famille, de ta journée, puis raconter au passé. Idéal pour poser des fondations solides." },
+    { k: "daily", label: "🏡 Quotidien", title: "Vie quotidienne 🏡", desc: "La vie de tous les jours : courses, maison et colocation, météo et sorties, téléphone, rendez-vous et opinions." },
+    { k: "pro", label: "💼 Pro", title: "Pro marketing 💼", desc: "Le vocabulaire et les situations de ton master marketing opérationnel & digital : campagnes, KPI, SEO, e-mails, réunions, pitch, négociation." },
+    { k: "life", label: "🧭 Débrouille", title: "Débrouille 🧭", desc: "S'installer et voyager : transports, restos, logement et banque, santé, vie sociale, réclamations." }
+  ];
+  const THEME_KEYS = THEMES.map(t => t.k);
+  const allCheckpoints = () => THEME_KEYS.flatMap(checkpointsOf);
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
 
   const LD = () => DATA[S.current];
@@ -130,7 +139,9 @@
     polyglot: ["🌍", "Polyglotte", "Pratiquer l'anglais ET le portugais"],
     owl: ["🦉", "Oiseau de nuit", "Une leçon après 22 h"],
     pro: ["💼", "Pro", "Terminer 3 unités du thème Pro"],
-    local: ["🧭", "Débrouillarde", "Terminer 3 unités du thème Débrouille"]
+    local: ["🧭", "Débrouillarde", "Terminer 3 unités du thème Débrouille"],
+    basics: ["🌱", "Bases solides", "Terminer toutes les unités des bases"],
+    chat: ["💬", "Bavarde", "Envoyer 20 messages à l'IA de conversation"]
   };
   function award(id) {
     if (S.badges[id]) return;
@@ -145,6 +156,7 @@
     if (Object.values(S.langs).filter(l => l.stats.ex > 0).length >= 2) award("polyglot");
     if (Object.values(S.langs).some(l => l.stats.speakOk >= 10)) award("speaker");
     ["pro", "life"].forEach(th => { const n = LD().themes[th].filter(unitDone).length; if (n >= 3) award(th === "pro" ? "pro" : "local"); });
+    if (LD().themes.bases.filter(unitDone).length >= 6) award("basics");
   }
 
   /* ====================== UI : utilitaires ====================== */
@@ -175,7 +187,7 @@
   }
 
   /* ====================== ROUTEUR ====================== */
-  const ROUTES = { home: viewHome, learn: viewLearn, review: viewReview, culture: viewCulture, progress: viewProgress, test: viewTest, settings: viewSettings };
+  const ROUTES = { home: viewHome, learn: viewLearn, review: viewReview, chat: viewChat, culture: viewCulture, progress: viewProgress, test: viewTest, settings: viewSettings };
   function go(r) { location.hash = r; }
   function route() {
     if (!S.onboarded) return viewOnboarding();
@@ -188,6 +200,7 @@
     main.scrollTop = 0; window.scrollTo(0, 0);
     afterRender();
     if (r === "culture") { loadNews(false); renderQuiz(); }
+    if (r === "chat" && CH) { chatKeys(); chatRefresh(); }
   }
   window.addEventListener("hashchange", route);
 
@@ -197,7 +210,8 @@
       <button class="pill lang-pill" data-act="switchLang" title="Changer de langue">${LD().flag} <span>${LD().name}</span> <i>⇄</i></button>
       <span class="pill" title="Série de jours">🔥 <b>${streakAlive()}</b></span>
       <span class="pill" title="XP aujourd'hui">⚡ <b>${today().xp}</b></span>
-      <span class="pill lvl-pill" title="Niveau estimé">${l.test ? lv.label : "?"}</span>`;
+      <span class="pill lvl-pill" title="Niveau estimé">${l.test ? lv.label : "?"}</span>
+      <a class="pill gear" href="#settings" title="Réglages">⚙️</a>`;
   }
 
   /* ====================== ONBOARDING ====================== */
@@ -276,7 +290,7 @@
     ${weakSkillCard()}`;
   }
   function segBtns() {
-    return `<button class="${S.theme === "pro" ? "on" : ""}" data-act="theme" data-v="pro">💼 Pro marketing</button><button class="${S.theme === "life" ? "on" : ""}" data-act="theme" data-v="life">🧭 Débrouille</button><span class="seg-ind ${S.theme}"></span>`;
+    return THEMES.map(t => `<button class="${S.theme === t.k ? "on" : ""}" data-act="theme" data-v="${t.k}">${t.label}</button>`).join("");
   }
   function levelBarMini(t) { const lv = E.thetaToLevel(t); return lv.idx < 0 ? "Pré-A1" : `${Math.round(lv.within * 100)} % du niveau ${lv.code}`; }
   function dailyExpression() {
@@ -317,8 +331,9 @@
   }
   function viewLearn() {
     const units = LD().themes[S.theme], cps = checkpointsOf(S.theme), nx = nextLesson();
-    let html = `<section class="hero"><div><h1>Parcours ${S.theme === "pro" ? "Pro 💼" : "Débrouille 🧭"}</h1>
-      <p class="muted">${S.theme === "pro" ? "Le vocabulaire et les situations de ton master marketing opérationnel & digital : campagnes, KPI, SEO, e-mails, réunions, pitch, négociation." : "Tout pour te débrouiller sur place : transports, restos, logement, santé, vie sociale, problèmes du quotidien."}</p></div>
+    const TH = THEMES.find(t => t.k === S.theme);
+    let html = `<section class="hero"><div><h1>Parcours ${TH.title}</h1>
+      <p class="muted">${TH.desc}</p></div>
       <div class="seg" data-seg="theme">${segBtns()}</div></section>
       <p class="tiny muted center">Les unités de ton niveau ou en dessous sont déjà ouvertes · ✨ = recommandé pour toi · 🏁 = checkpoint tous les 2 unités</p>
       <section class="path">`;
@@ -464,12 +479,220 @@
     if (CQ.i + 1 >= C().quiz.length && CQ.score >= C().quiz.length - 1) confetti(80);
   }
 
+  /* ====================== CONVERSATION AVEC L'IA ====================== */
+  const AI_MODELS = {
+    "claude-opus-5-5": "Claude Opus 5.5 — meilleure qualité de correction (≈ 1 à 2 centimes par message)",
+    "claude-haiku-5-5": "Claude Haiku 5.5 — très économique (≈ 0,1 centime par message)"
+  };
+  const CHAT_LEVELS = {
+    debutant: { label: "🌱 Débutant", sub: "A1-A2", theta: -2, guide: "The learner is a BEGINNER (CEFR A1-A2). Use very short, simple sentences (max ~10 words each, 1-2 sentences per turn), mostly present tense, very frequent everyday words. Ask ONE simple question at a time. Be warm and very encouraging. If the learner writes in French or mixes French words, show them how to say it in the target language. Score generously relative to a beginner: a simple but understandable sentence deserves 70+." },
+    intermediaire: { label: "🌿 Intermédiaire", sub: "B1-B2", theta: 0, guide: "The learner is INTERMEDIATE (CEFR B1-B2). Use natural everyday language, 2-3 sentences per turn, varied tenses, occasional common idioms (explain them in new_words). Expect full sentences and push them gently to elaborate. Score relative to B1-B2." },
+    avance: { label: "🌳 Avancé", sub: "C1", theta: 1.5, guide: "The learner is ADVANCED (CEFR C1). Speak like a native at natural speed: idioms, nuance, and a professional register when the scenario calls for it. Ask challenging follow-up questions. Be demanding about naturalness, register and collocations, not only grammar. Score relative to C1." }
+  };
+  const SCENARIOS = [
+    { k: "libre", ico: "💬", t: "Discussion libre", d: "Parle de toi, de tes études, de tes goûts, de ton week-end.", role: "a friendly, curious new friend chatting with the learner about their life, studies (a master's degree in operational and digital marketing), hobbies and plans" },
+    { k: "cafe", ico: "☕", t: "Au café", d: "Commande, pose des questions, paie.", role: "a friendly waiter in a café in {city}; take the learner's order, suggest local specialities, then bring the bill" },
+    { k: "voisin", ico: "🏠", t: "Nouveau voisin", d: "Fais connaissance avec ton voisin de palier.", role: "a friendly neighbour who has just met the learner on the stairs of their building in {city}; chat about the neighbourhood, daily life, shops, and maybe invite them for coffee" },
+    { k: "medecin", ico: "🩺", t: "Chez le médecin", d: "Explique tes symptômes et comprends les conseils.", role: "a general practitioner in {city}; ask about symptoms, how long they have lasted, give simple advice and possibly a prescription" },
+    { k: "entretien", ico: "🎤", t: "Entretien d'embauche", d: "Poste de chargée de marketing digital junior.", role: "a recruiter interviewing the learner for a junior digital marketing position (social media, SEO/SEA, campaigns, KPIs) at a company in {city}; ask classic interview questions one at a time" },
+    { k: "campagne", ico: "📣", t: "Présenter une campagne", d: "Ton client te questionne sur ta proposition.", role: "a demanding but fair client asking the learner (a junior marketer at an agency) about their social media campaign proposal: target audience, channels, budget, KPIs, timeline" },
+    { k: "negociation", ico: "🤝", t: "Négocier", d: "Négocie le prix d'une campagne d'influence.", role: "a talent agent representing an influencer; negotiate fees, deliverables and deadlines for a sponsored campaign with the learner, who represents the brand" },
+    { k: "debat", ico: "🗣️", t: "Débat", d: "Débats d'un sujet d'actualité avec un collègue.", role: "a colleague debating a topical question with the learner (for example remote work, AI in marketing, or teenagers on social media); take the opposite side to theirs and ask them to justify their views" }
+  ];
+  const CHAT_SCHEMA = {
+    type: "object",
+    properties: {
+      feedback: {
+        type: "object",
+        properties: {
+          score: { type: "integer" },
+          corrected: { type: "string" },
+          errors: { type: "array", items: { type: "object", properties: { wrong: { type: "string" }, right: { type: "string" }, explanation_fr: { type: "string" } }, required: ["wrong", "right", "explanation_fr"], additionalProperties: false } },
+          comment_fr: { type: "string" }
+        },
+        required: ["score", "corrected", "errors", "comment_fr"], additionalProperties: false
+      },
+      reply: { type: "string" },
+      reply_fr: { type: "string" },
+      suggestions: { type: "array", items: { type: "string" } },
+      new_words: { type: "array", items: { type: "object", properties: { word: { type: "string" }, fr: { type: "string" } }, required: ["word", "fr"], additionalProperties: false } }
+    },
+    required: ["feedback", "reply", "reply_fr", "suggestions", "new_words"], additionalProperties: false
+  };
+  const aiKey = () => { try { return localStorage.getItem("lingualava.apikey") || ""; } catch (e) { return ""; } };
+  const aiModel = () => S.settings.aiModel || "claude-opus-5-5";
+  function chatSystem(level, sc) {
+    const pt = S.current === "pt", city = pt ? "Lisbon" : "London";
+    const lang = pt
+      ? "European Portuguese as spoken in Portugal. Always use Portugal vocabulary and grammar (e.g. 'estar a + infinitivo', 'autocarro', 'pequeno-almoço', 'casa de banho', 'telemóvel', enclitic pronouns such as 'diz-me'); 'tu' in informal situations, and in formal ones the polite third person ('o senhor', 'a senhora', or the person's name), as is usual in Portugal. If the learner uses Brazilian forms, accept them as understandable, but give the European Portuguese equivalent in the feedback."
+      : "British English (UK spelling and vocabulary). If the learner uses American forms, accept them, and mention the British equivalent in the feedback only when useful.";
+    return `You are a conversation partner and language coach for a French native speaker named ${S.name || "the learner"}, who is learning ${lang}
+
+Scenario: you play ${sc.role.replace("{city}", city)}. Stay in character in "reply" for the whole conversation and keep it going naturally.
+
+Level: ${CHAT_LEVELS[level].guide}
+
+On every turn the learner writes a free-form message (sometimes dictated by speech recognition, so ignore missing punctuation and capitalisation). Do two things:
+1. "feedback": analyse the learner's message as a kind, precise teacher.
+   - "score": 0-100 for accuracy and naturalness relative to the learner's level.
+   - "corrected": the whole message rewritten as a native speaker would naturally say it (identical if it was already perfect).
+   - "errors": each real mistake (grammar, vocabulary, spelling, word order, register, or something unnatural), with the "wrong" fragment, the "right" fragment and a short explanation in French ("explanation_fr"). Empty array if none. Do not count missing accents or punctuation in dictated messages as errors.
+   - "comment_fr": one or two encouraging sentences in French: what was good, and one tip to sound more natural.
+   - If the learner wrote in French, or asked how to say something, set score to 0, put the target-language translation in "corrected", and explain in "comment_fr".
+2. Continue the conversation: "reply" in the target language only, adapted to the level, ending with a question or a prompt so the learner always has something to answer. "reply_fr" is its French translation. "suggestions": 2 or 3 short, varied answers the learner could give next, at their level, in the target language. "new_words": up to 4 useful or harder words or expressions from your reply, with their French meaning.
+
+If the gender of the learner matters for an agreement and you do not know it, accept both forms.`;
+  }
+  async function aiCall(system, messages) {
+    const model = aiModel(), opus = model.startsWith("claude-opus");
+    const headers = { "content-type": "application/json", "x-api-key": aiKey(), "anthropic-version": "2026-10-21", "anthropic-dangerous-direct-browser-access": "true" };
+    const body = { model, max_tokens: 16000, system, messages, output_config: { effort: "low", format: { type: "json_schema", schema: CHAT_SCHEMA } } };
+    if (opus) { headers["anthropic-beta"] = "server-side-fallback-2026-07-01"; body.fallbacks = "default"; }
+    let res;
+    try { res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error("Pas de connexion à Internet (ou l'API est inaccessible)."); }
+    let data = null; try { data = await res.json(); } catch (e) { }
+    if (!res.ok) {
+      const msg = data && data.error && data.error.message ? data.error.message : "";
+      if (res.status === 401) throw new Error("Clé API invalide : vérifie-la dans Réglages → IA de conversation.");
+      if (res.status === 403) throw new Error("Accès refusé par l'API : " + msg);
+      if (res.status === 429) throw new Error("Trop de messages d'un coup (ou crédit épuisé) : attends un peu. " + msg);
+      if (res.status === 400 && /credit|balance/i.test(msg)) throw new Error("Crédit API épuisé : recharge ton compte sur la Console Anthropic.");
+      if (res.status >= 500) throw new Error("Le service est surchargé, réessaie dans un instant.");
+      throw new Error("Erreur de l'API (" + res.status + ") : " + msg);
+    }
+    if (data.stop_reason === "refusal") throw new Error("L'IA a refusé de répondre à ce message. Reformule ou change de sujet.");
+    if (data.stop_reason === "max_tokens") throw new Error("Réponse trop longue, coupée. Réessaie.");
+    const txt = (data.content || []).filter(b => b.type === "text").map(b => b.text).join("");
+    try { return JSON.parse(txt); } catch (e) { throw new Error("Réponse illisible de l'IA, réessaie."); }
+  }
+
+  let CH = null; // conversation en cours
+  function chatStats() { const l = L(); return l.chat || (l.chat = { sessions: 0, msgs: 0, scoreSum: 0, last: [] }); }
+  function aiSettingsHTML(inChat) {
+    const has = !!aiKey();
+    return `<p class="muted">Ta clé est enregistrée <b>uniquement dans ce navigateur</b> et envoyée seulement à l'API d'Anthropic (api.anthropic.com).</p>
+      <label class="field"><span>Clé API Claude ${has ? "✅ enregistrée" : ""}</span><input id="aiKeyIn" type="password" placeholder="${has ? "•••••••••••• (laisse vide pour garder la clé actuelle)" : "sk-ant-…"}" autocomplete="off"></label>
+      <label class="field"><span>Modèle</span><select id="aiModelIn" class="select-in">${Object.entries(AI_MODELS).map(([k, v]) => `<option value="${k}" ${aiModel() === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+      <div class="choice-row"><button class="btn primary" data-act="aiSave">💾 Enregistrer${inChat ? " et commencer" : ""}</button>${has ? `<button class="btn ghost danger" data-act="aiForget">Supprimer la clé</button>` : ""}</div>
+      <details class="glossary" ${has ? "" : "open"}><summary>❓ Comment obtenir une clé (5 minutes)</summary><ol class="steps-list">
+        <li>Va sur <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a> et crée un compte (c'est séparé de l'abonnement claude.ai).</li>
+        <li>Dans <b>Billing</b>, ajoute un petit crédit (5 € suffisent pour des centaines de messages avec Haiku, ou quelques centaines avec Opus).</li>
+        <li>Dans <b>API Keys</b>, clique sur <b>Create Key</b>, copie la clé (elle commence par <code>sk-ant-</code>) et colle-la ici.</li>
+        <li>Garde-la pour toi : quelqu'un qui l'a peut utiliser ton crédit.</li></ol></details>`;
+  }
+  function viewChat() {
+    if (!aiKey()) return `<section class="hero"><div><h1>Conversation 💬</h1><p class="muted">Discute librement avec une IA qui joue un rôle (serveur, recruteur, client, voisin…), corrige chacun de tes messages et s'adapte à ton niveau.</p></div></section>
+      <section class="card glass pop"><h3>🔑 Une étape avant de commencer : la clé API</h3>${aiSettingsHTML(true)}</section>`;
+    if (CH) return chatRoom();
+    const st = chatStats(), ui = userIdx(), def = ui <= 1 ? "debutant" : ui <= 3 ? "intermediaire" : "avance";
+    const lvl = S.chatLevel || def;
+    return `<section class="hero"><div><h1>Conversation ${LD().flag} 💬</h1><p class="muted">Écris (ou dicte 🎤) tes réponses librement : l'IA analyse chaque message (note, version corrigée, erreurs expliquées) puis te répond en restant dans son rôle.</p></div></section>
+      <section class="grid-4">${statTile("💬", st.sessions, "conversations")}${statTile("✉️", st.msgs, "messages envoyés")}${statTile("🎯", st.msgs ? Math.round(st.scoreSum / st.msgs) + "/100" : "–", "note moyenne")}${statTile("🤖", aiModel().includes("haiku") ? "Haiku" : "Opus", "modèle utilisé")}</section>
+      <section class="card glass pop"><h3>1. Choisis ton niveau</h3><div class="choice-row">${Object.entries(CHAT_LEVELS).map(([k, v]) => `<button class="choice ${lvl === k ? "sel" : ""}" data-act="chatLevel" data-v="${k}">${v.label} <small class="muted">${v.sub}</small>${k === def ? " ✨" : ""}</button>`).join("")}</div>
+        <p class="tiny muted">✨ = conseillé d'après ton niveau actuel (${E.thetaToLevel(dynTheta()).label}).</p>
+        <h3>2. Choisis une situation</h3><div class="scen-grid">${SCENARIOS.map((sc, i) => `<button class="scen" data-act="chatStart" data-v="${sc.k}" style="--d:${i}"><span>${sc.ico}</span><b>${sc.t}</b><small>${sc.d}</small></button>`).join("")}</div></section>
+      ${st.last.length ? `<section class="card glass pop"><h3>📒 Tes dernières erreurs à retenir</h3><ul class="err-list">${st.last.slice(-8).reverse().map(e => `<li><s>${esc(e.wrong)}</s> → <b>${esc(e.right)}</b> <small class="muted">${esc(e.explanation_fr)}</small></li>`).join("")}</ul></section>` : ""}`;
+  }
+  function chatRoom() {
+    const sc = SCENARIOS.find(x => x.k === CH.sc);
+    return `<section class="card glass chat-room pop">
+      <div class="chat-head"><div><h2>${sc.ico} ${sc.t}</h2><span class="tag">${CHAT_LEVELS[CH.level].label} · ${CHAT_LEVELS[CH.level].sub}</span> <span class="tag soft">${LD().flag} ${LD().name}</span></div>
+        <div class="choice-row"><label class="switch sm"><input type="checkbox" data-act="chatAutoVoice" ${S.settings.chatVoice !== false ? "checked" : ""}><span></span> 🔊 auto</label><button class="btn" data-act="chatEnd">Terminer</button></div></div>
+      <div class="chat-log" id="chatLog">${chatLogHTML()}</div>
+      <div class="chat-input">
+        <div id="chatSugg" class="sugg"></div>
+        <textarea id="chatIn" rows="2" placeholder="Écris ta réponse en ${LD().name.toLowerCase()}… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)" ${CH.busy ? "disabled" : ""}></textarea>
+        <div class="chat-btns">${S.current === "pt" ? `<div class="accents">${"á à â ã ç é ê í ó ô õ ú".split(" ").map(a => `<button data-act="chatAccent" data-v="${a}">${a}</button>`).join("")}</div>` : "<span></span>"}
+          <div class="choice-row">${E.hasSR() ? `<button class="btn ghost" id="chatMic" data-act="chatMic" title="Dicter">🎤</button>` : ""}<button class="btn ghost" data-act="chatHelp">💡 Aide</button><button class="btn primary" data-act="chatSend" ${CH.busy ? "disabled" : ""}>Envoyer ➤</button></div></div>
+      </div></section>`;
+  }
+  function chatLogHTML() {
+    return CH.turns.map((t, i) => {
+      if (t.who === "ai") return `<div class="bubble a ai"><button class="audio-btn sm" data-act="say" data-t="${esc(t.reply)}">🔊</button><span data-act="tr">${esc(t.reply)}</span><small class="tr">${esc(t.reply_fr)}</small>
+        ${t.new_words && t.new_words.length ? `<div class="nw">${t.new_words.map(w => `<span title="${esc(w.fr)}" data-act="say" data-t="${esc(w.word)}">📌 ${esc(w.word)} <i>${esc(w.fr)}</i></span>`).join("")}</div>` : ""}</div>`;
+      if (t.who === "me") return `<div class="bubble b">${t.mic ? "🎤 " : ""}${esc(t.text)}</div>${t.fb ? fbCard(t.fb) : ""}`;
+      if (t.who === "err") return `<div class="chat-err">⚠️ ${esc(t.text)} <button class="btn ghost" data-act="chatRetry">Réessayer</button></div>`;
+      return "";
+    }).join("") + (CH.busy ? `<div class="bubble a typing"><i></i><i></i><i></i></div>` : "");
+  }
+  function fbCard(f) {
+    const sc = Math.max(0, Math.min(100, f.score)), cls = sc >= 80 ? "ok" : sc >= 50 ? "mid" : "ko";
+    return `<div class="fb-card ${cls}"><div class="fb-top"><span class="fb-score">${sc}<small>/100</small></span><span>${esc(f.comment_fr)}</span></div>
+      ${f.errors.length ? `<ul class="err-list">${f.errors.map(e => `<li><s>${esc(e.wrong)}</s> → <b>${esc(e.right)}</b> <small class="muted">${esc(e.explanation_fr)}</small></li>`).join("")}</ul>` : ""}
+      ${f.corrected ? `<div class="fb-corr"><span class="muted">Version naturelle :</span> <b>${esc(f.corrected)}</b> <button class="audio-btn sm" data-act="say" data-t="${esc(f.corrected)}">🔊</button></div>` : ""}</div>`;
+  }
+  function chatRefresh() {
+    const log = $("#chatLog"); if (!log) return;
+    log.innerHTML = chatLogHTML(); log.scrollTop = log.scrollHeight;
+    const inp = $("#chatIn"), send = $("[data-act=chatSend]");
+    if (inp) inp.disabled = !!CH.busy; if (send) send.disabled = !!CH.busy;
+    if (inp && !CH.busy) inp.focus();
+  }
+  async function chatTurn() {
+    CH.busy = true; chatRefresh();
+    try {
+      const r = await aiCall(CH.system, CH.messages);
+      CH.messages.push({ role: "assistant", content: r.reply });
+      const lastMe = [...CH.turns].reverse().find(t => t.who === "me");
+      if (lastMe && !lastMe.fb && CH.messages.length > 2) {
+        lastMe.fb = r.feedback;
+        const st = chatStats(), sc = Math.max(0, Math.min(100, r.feedback.score));
+        st.msgs++; st.scoreSum += sc; CH.scores.push(sc);
+        r.feedback.errors.forEach(e => { CH.errors.push(e); st.last.push(e); }); st.last = st.last.slice(-40);
+        skillUpdate(lastMe.mic ? "speaking" : "writing", CHAT_LEVELS[CH.level].theta, sc >= 70);
+        if (lastMe.mic && sc >= 70) L().stats.speakOk++;
+        const xp = 5 + Math.round(sc / 20); CH.xp += xp; addXP(xp); renderTop();
+        if (st.msgs >= 20) award("chat");
+        if (S.settings.sound) (sc >= 70 ? E.SFX.ok : E.SFX.tap)();
+      }
+      CH.turns.push({ who: "ai", reply: r.reply, reply_fr: r.reply_fr, new_words: r.new_words });
+      CH.sugg = r.suggestions;
+      if (S.settings.chatVoice !== false) say(r.reply);
+      save();
+    } catch (e) {
+      CH.turns.push({ who: "err", text: e.message });
+    }
+    CH.busy = false; chatRefresh(); $("#chatSugg").innerHTML = "";
+  }
+  function chatStart(k) {
+    const level = S.chatLevel || (userIdx() <= 1 ? "debutant" : userIdx() <= 3 ? "intermediaire" : "avance");
+    const sc = SCENARIOS.find(x => x.k === k);
+    CH = { sc: k, level, system: chatSystem(level, sc), messages: [{ role: "user", content: "(Start the conversation now: greet the learner in character and open the scenario with a first question. There is no learner message yet, so return feedback with score 0, corrected \"\", errors [] and comment_fr \"\".)" }], turns: [], scores: [], errors: [], xp: 0, sugg: [], t0: Date.now() };
+    chatStats().sessions++; save();
+    $("#main").innerHTML = chatRoom(); afterRender(); chatKeys(); chatTurn();
+  }
+  function chatSend() {
+    const inp = $("#chatIn"); if (!inp || CH.busy) return;
+    const text = inp.value.trim(); if (!text) return;
+    const last = CH.turns[CH.turns.length - 1]; if (last && last.who === "err") CH.turns.pop();
+    CH.turns.push({ who: "me", text, mic: !!CH.micUsed }); CH.micUsed = false;
+    CH.messages.push({ role: "user", content: text }); inp.value = "";
+    chatTurn();
+  }
+  function chatKeys() {
+    const inp = $("#chatIn"); if (!inp) return;
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); chatSend(); } });
+  }
+  function chatEnd() {
+    if (!CH) return;
+    const n = CH.scores.length, avg = n ? Math.round(CH.scores.reduce((a, b) => a + b, 0) / n) : 0;
+    const errs = CH.errors.slice(-10); const mins = Math.max(1, Math.round((Date.now() - CH.t0) / 60000));
+    L().stats.secs += Math.round((Date.now() - CH.t0) / 1000); snapshot(); save();
+    $("#main").innerHTML = `<section class="card glass summary pop"><div class="sum-emoji">${avg >= 80 ? "🏆" : avg >= 60 ? "🎉" : "💪"}</div><h1>Conversation terminée !</h1>
+      <div class="sum-grid"><div><b>${n}</b><small>messages</small></div><div><b>${n ? avg + "/100" : "–"}</b><small>note moyenne</small></div><div><b>+${CH.xp}</b><small>XP</small></div><div><b>${mins} min</b><small>de pratique</small></div></div>
+      ${errs.length ? `<h3>📒 À retenir</h3><ul class="err-list left">${errs.map(e => `<li><s>${esc(e.wrong)}</s> → <b>${esc(e.right)}</b> <small class="muted">${esc(e.explanation_fr)}</small></li>`).join("")}</ul>` : n ? "<p>Aucune erreur relevée, bravo ! 🎯</p>" : ""}
+      <div class="result-actions center"><button class="btn primary xl" data-act="chatNew">Nouvelle conversation</button><button class="btn ghost" data-act="go" data-v="progress">Mes progrès</button></div></section>`;
+    if (n && avg >= 70) confetti(80);
+    CH = null;
+  }
+
   /* ====================== PROGRÈS ====================== */
   function viewProgress() {
     const l = L(), dyn = dynTheta(), lv = E.thetaToLevel(dyn), sc = srsCounts();
     const acc = l.stats.ex ? Math.round(l.stats.ok / l.stats.ex * 100) : 0;
     const cur = lv.idx < 0 ? "A1" : lv.code, nextCode = E.LEVELS[Math.min(5, E.levelIdx(cur) + 1)];
-    const cps = [...checkpointsOf("pro"), ...checkpointsOf("life")];
+    const cps = allCheckpoints();
     return `<section class="hero"><div><h1>Mes progrès ${LD().flag}</h1><p class="muted">Suivi détaillé par compétence, aligné sur le Cadre européen (CECRL).</p></div></section>
     ${!l.test ? `<section class="card glass pop"><p>📌 Passe le <a href="#test">test de niveau</a> pour obtenir ton profil complet.</p></section>` : ""}
     <section class="grid-2">
@@ -493,7 +716,7 @@
     <section class="grid-2">
       <div class="card glass pop"><h3>✅ Je sais faire… (${cur} → ${nextCode})</h3><p class="tiny muted">Coche ce que tu te sens capable de faire : c'est ton auto-évaluation, à comparer avec tes scores.</p>
         ${[cur, nextCode].filter((x, i, a) => a.indexOf(x) === i).map(code => `<h4>${code}</h4><ul class="cando">${E.CANDO[code].map((c, i) => { const k = code + i; return `<li><label><input type="checkbox" data-act="cando" data-v="${k}" ${l.cando[k] ? "checked" : ""}><span>${c}</span></label></li>`; }).join("")}</ul>`).join("")}</div>
-      <div class="card glass pop" style="--d:1"><h3>🏁 Checkpoints</h3><ul class="cp-list">${cps.map(cp => { const r = l.cps[cp.key]; const th = cp.key.includes("-pro-") ? "💼" : "🧭"; return `<li><span>${th} ${cp.label} <small class="muted">(${cp.units.map(u => u.title).join(" + ")})</small></span><b class="${r && r.best >= 75 ? "ok" : ""}">${r ? r.best + " %" : "–"}</b></li>`; }).join("")}</ul>
+      <div class="card glass pop" style="--d:1"><h3>🏁 Checkpoints</h3><ul class="cp-list">${cps.map(cp => { const r = l.cps[cp.key]; const th = THEMES.find(t => cp.key.includes("-" + t.k + "-")).label.split(" ")[0]; return `<li><span>${th} ${cp.label} <small class="muted">(${cp.units.map(u => u.title).join(" + ")})</small></span><b class="${r && r.best >= 75 ? "ok" : ""}">${r ? r.best + " %" : "–"}</b></li>`; }).join("")}</ul>
         <h3>🧪 Historique des tests</h3><ul class="cp-list">${l.history.slice().reverse().map(h => `<li><span>${h.src === "test" ? "🎯 Test initial" : "📅 Bilan"} · ${h.date}</span><b>${E.thetaToLevel(h.theta).label} · ${E.thetaToScore(h.theta)}/100</b></li>`).join("") || "<li class='muted'>Aucun test pour l'instant</li>"}</ul></div>
     </section>
     <section class="card glass pop"><h3>🏅 Badges</h3><div class="badges">${Object.entries(BADGES).map(([k, b]) => `<div class="badge ${S.badges[k] ? "got" : ""}" title="${b[2]}"><span>${b[0]}</span><b>${b[1]}</b><small>${S.badges[k] ? S.badges[k] : b[2]}</small></div>`).join("")}</div></section>`;
@@ -651,6 +874,7 @@
         <label class="switch"><input type="checkbox" data-act="toggle" data-v="motion" ${st.motion ? "checked" : ""}><span></span> Animations & fond lampe à lave</label>
         <p class="tiny muted">Audio : ${E.hasTTS() ? "✅ synthèse vocale disponible" : "❌ synthèse vocale indisponible"} · Micro : ${E.hasSR() ? "✅ reconnaissance vocale disponible" : "⚠️ reconnaissance vocale indisponible (utilise Chrome ou Edge)"}</p></div>
     </section>
+    <section class="card glass pop" style="--d:2"><h3>🤖 IA de conversation</h3>${aiSettingsHTML(false)}</section>
     <section class="card glass pop" style="--d:2"><h3>💾 Sauvegarde</h3><p class="muted">Tes progrès sont stockés dans ce navigateur. Exporte-les régulièrement (ou pour changer d'ordinateur).</p>
       <div class="choice-row"><button class="btn" data-act="export">⬇️ Exporter mes progrès</button><label class="btn ghost">⬆️ Importer<input type="file" id="importFile" accept=".json" hidden></label><button class="btn danger" data-act="resetLang">🗑️ Réinitialiser ${LD().name.toLowerCase()}</button></div></section>`;
   }
@@ -674,7 +898,7 @@
     const p = u._p[i], key = `${u.id}|p|${i}`, base = { key, u, item: p, b: E.LEVEL_B[u.lvl] + 0.3 + (E.TYPE_DIFF[type] || 0) };
     const others = u._p.filter(x => x !== p);
     if (type === "build") {
-      const words = tok(mainOf(p)); const extra = E.sample([...new Set(others.flatMap(o => tok(mainOf(o))))].filter(w => !words.includes(w)), Math.min(3, 1 + Math.floor(words.length / 4)));
+      const words = tok(mainOf(p)); const extra = E.sample([...new Set(others.flatMap(o => tok(mainOf(o))))].filter(w => !words.includes(w)), u.lvl === "A1" ? 1 : Math.min(3, 1 + Math.floor(words.length / 4)));
       return { ...base, type, skill: "grammar", prompt: `Traduis : <b>« ${esc(p.fr)} »</b>`, tiles: E.shuffle([...words, ...extra]), answer: mainOf(p), accept: [mainOf(p)] };
     }
     if (type === "listen") return { ...base, type, skill: "listening", prompt: "Écoute : que veut dire cette phrase ?", audio: mainOf(p), autoplay: true, hideText: true, choices: E.shuffle([p.fr, ...E.sample(others, 3).map(x => x.fr)]), answer: p.fr };
@@ -693,7 +917,8 @@
   }
   const tok = (s) => s.replace(/[.,!?;:]/g, "").split(/\s+/).filter(Boolean);
 
-  function adapt(type, gap) { // gap = niveau utilisateur - niveau unité
+  function adapt(type, gap, lvlIdx) { // gap = niveau utilisateur - niveau unité
+    if (lvlIdx === 0 && gap <= 0) return { type: "mcq_f2t", dictation: "listen" }[type] || type; // vrai débutant : que de la reconnaissance
     if (gap >= 1) return { mcq_t2f: "type", mcq_f2t: "type", listen: "dictation", build: "type" }[type] || type;
     if (gap <= -2) return { type: "mcq_f2t", dictation: "listen" }[type] || type;
     return type;
@@ -701,8 +926,9 @@
   function buildLesson(u, step) {
     const gap = userIdx() - E.levelIdx(u.lvl), l = L(), ex = [];
     const V = u._v.map((_, i) => i), P = u._p.map((_, i) => i);
-    const vi = (t, i) => ex.push(exVocab(adapt(t, gap), u, i));
-    const pi = (t, i) => ex.push(exPhrase(adapt(t, gap), u, i));
+    const li = E.levelIdx(u.lvl);
+    const vi = (t, i) => ex.push(exVocab(adapt(t, gap, li), u, i));
+    const pi = (t, i) => ex.push(exPhrase(adapt(t, gap, li), u, i));
     if (step === 0) {
       const unseen = V.filter(i => !l.srs[`${u.id}|v|${i}`]);
       const groups = [V.slice(0, 5), V.slice(5)];
@@ -1010,8 +1236,8 @@
     unit: (el) => openModal(unitSheet(UNIT[el.dataset.u])),
     locked: () => { toast("🔒 Termine au moins une leçon de l'unité précédente (ou monte de niveau) pour débloquer"); },
     startLesson: (el) => { const u = UNIT[el.dataset.u], s = +el.dataset.s; startSession("lesson", buildLesson(u, s), { unitId: u.id, step: s }); },
-    checkpoint: (el) => { const cp = [...checkpointsOf("pro"), ...checkpointsOf("life")].find(c => c.key === el.dataset.v); openModal(`<div class="sheet-head"><div class="unit-ico">🏁</div><div><h2>${cp.label}</h2><p class="muted">${cp.units.map(u => u.title).join(" + ")}</p></div></div><p>15 exercices mélangés, orientés <b>production</b> (écrire, dicter, construire, parler). Validé à partir de <b>75 %</b>. Pas d'aide, pas de nouvelle notion : c'est un vrai point d'étape.</p><button class="btn primary xl" data-act="cpGo" data-v="${cp.key}">Lancer le checkpoint</button>`); },
-    cpGo: (el) => { const cp = [...checkpointsOf("pro"), ...checkpointsOf("life")].find(c => c.key === el.dataset.v); startSession("checkpoint", buildCheckpoint(cp), { cpKey: cp.key, cpUnits: cp.units }); },
+    checkpoint: (el) => { const cp = allCheckpoints().find(c => c.key === el.dataset.v); openModal(`<div class="sheet-head"><div class="unit-ico">🏁</div><div><h2>${cp.label}</h2><p class="muted">${cp.units.map(u => u.title).join(" + ")}</p></div></div><p>15 exercices mélangés, orientés <b>production</b> (écrire, dicter, construire, parler). Validé à partir de <b>75 %</b>. Pas d'aide, pas de nouvelle notion : c'est un vrai point d'étape.</p><button class="btn primary xl" data-act="cpGo" data-v="${cp.key}">Lancer le checkpoint</button>`); },
+    cpGo: (el) => { const cp = allCheckpoints().find(c => c.key === el.dataset.v); startSession("checkpoint", buildCheckpoint(cp), { cpKey: cp.key, cpUnits: cp.units }); },
     review: () => startSession("review", buildReview()),
     practice: (el) => startSession("practice", buildPractice(el.dataset.v)),
     pick: (el) => { if (LS.answered) return; LS.sel = +el.dataset.v; $$(".opt").forEach(o => o.classList.remove("sel")); el.classList.add("sel"); $("#lsCheck").disabled = false; if (S.settings.sound) E.SFX.tap(); },
@@ -1048,6 +1274,26 @@
     setLook: (el) => { S.settings.look = el.dataset.v; applyLook(); save(); route(); },
     toggle: (el) => { S.settings[el.dataset.v] = el.checked; applyLook(); save(); },
     export: () => { const blob = new Blob([JSON.stringify(S, null, 1)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `lingua-lava-${E.todayStr()}.json`; a.click(); toast("💾 Sauvegarde téléchargée"); },
+    chatLevel: (el) => { S.chatLevel = el.dataset.v; save(); route(); },
+    chatStart: (el) => chatStart(el.dataset.v),
+    chatSend: () => chatSend(),
+    chatRetry: () => { if (CH && !CH.busy) { CH.turns.pop(); chatTurn(); } },
+    chatHelp: () => { const b = $("#chatSugg"); if (!b) return; b.innerHTML = (CH.sugg || []).length ? CH.sugg.map(x => `<button class="chip" data-act="chatUse" data-v="${esc(x)}">${esc(x)}</button>`).join("") : `<span class="muted tiny">Pas encore de suggestion.</span>`; },
+    chatUse: (el) => { const i = $("#chatIn"); i.value = el.dataset.v; i.focus(); },
+    chatAccent: (el) => { const i = $("#chatIn"); const p = i.selectionStart; i.value = i.value.slice(0, p) + el.dataset.v + i.value.slice(i.selectionEnd); i.focus(); i.selectionStart = i.selectionEnd = p + 1; },
+    chatMic: () => { const b = $("#chatMic"); if (!b || b.classList.contains("on")) return; b.classList.add("on"); E.listen(ttsTag(), (alts) => { const i = $("#chatIn"); i.value = (i.value ? i.value + " " : "") + alts[0]; CH.micUsed = true; }, () => b.classList.remove("on")); },
+    chatAutoVoice: (el) => { S.settings.chatVoice = el.checked; save(); },
+    chatEnd: () => chatEnd(),
+    chatNew: () => route(),
+    aiSave: () => {
+      const k = $("#aiKeyIn").value.trim(), m = $("#aiModelIn").value;
+      if (k && !/^sk-ant-/.test(k)) { toast("⚠️ Une clé API Claude commence par « sk-ant- »"); return; }
+      if (k) { try { localStorage.setItem("lingualava.apikey", k); } catch (e) { } }
+      S.settings.aiModel = m; save();
+      if (!aiKey()) { toast("Colle d'abord ta clé"); return; }
+      toast("✅ Réglages IA enregistrés"); route();
+    },
+    aiForget: () => { if (confirm("Supprimer la clé API de ce navigateur ?")) { try { localStorage.removeItem("lingualava.apikey"); } catch (e) { } route(); } },
     newsRefresh: () => { const b = $("#newsList"); if (b) b.innerHTML = '<div class="news-skel"></div><div class="news-skel"></div>'; loadNews(true); },
     newsOpen: (el, e) => { const l = L(); l.newsRead = l.newsRead || {}; if (!l.newsRead[el.dataset.v]) { l.newsRead[el.dataset.v] = E.todayStr(); addXP(3); save(); renderTop(); } window.open(el.dataset.v, "_blank", "noopener"); },
     cquiz: (el) => quizAnswer(+el.dataset.v),

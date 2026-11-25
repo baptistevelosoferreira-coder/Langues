@@ -1,7 +1,9 @@
 # 🌋 Lingua Lava — ton coach de langues
 
-Une petite appli pour progresser en **portugais européen 🇵🇹** et en **anglais 🇬🇧**, avec deux parcours :
+Une petite appli pour progresser en **portugais européen 🇵🇹** et en **anglais 🇬🇧**, avec quatre parcours :
 
+- 🌱 **Les bases** : saluer, compter, la famille, les verbes essentiels, la routine, raconter au passé (on part de zéro) ;
+- 🏡 **Quotidien** : courses, maison et colocation, météo et sorties, téléphone, rendez-vous et opinions ;
 - 💼 **Pro marketing** : campagnes, KPI, funnel, SEO/SEA, e-mails, réunions, présentation de résultats, négociation et entretien d'embauche (adapté à un master marketing opérationnel & digital) ;
 - 🧭 **Débrouille** : transports, restaurant, logement et banque, santé, vie sociale, réclamations et expressions du quotidien.
 
@@ -36,6 +38,12 @@ Un **test adaptatif** inspiré de Linguaskill et du Duolingo English Test :
 
 Série de jours 🔥, objectif quotidien, XP et combos, badges, dialogues interactifs, phrases à construire, dictées, associations de paires, exercices à l'oral avec le micro, confettis 🎉, et un fond animé en lampe à lave (désactivable dans Réglages).
 
+## 💬 Conversation avec l'IA
+
+Discute librement avec une IA (Claude) qui joue un rôle : café, voisin, médecin, entretien d'embauche, client, négociation, débat… Trois niveaux : débutant, intermédiaire, avancé. Chaque message que tu écris (ou dictes 🎤) est analysé : note sur 100, version corrigée, erreurs expliquées en français. Ensuite l'IA te répond en restant dans son rôle, avec la traduction, des idées de réponse et le vocabulaire nouveau.
+
+Il faut une **clé API Claude** (console.anthropic.com → API Keys, avec un petit crédit) à coller dans **Réglages → IA de conversation**. Compte environ 1 à 2 centimes par message avec Claude Opus 5.5, ou 0,1 centime avec Claude Haiku 5.5. La clé reste uniquement dans ton navigateur et n'est jamais incluse dans l'export des progrès.
+
 ## 🌍 Culture & actu
 
 Pour chaque pays : les **dernières actualités** en VO (RTP, Observador, Público / BBC, The Guardian, NPR), chargées en direct quand tu es connectée, avec écoute des titres et +3 XP par article lu. Tu y trouveras aussi une frise des grandes dates, des anecdotes, les codes culturels au travail et sur place, et un quiz.
@@ -46,7 +54,8 @@ Pour chaque pays : les **dernières actualités** en VO (RTP, Observador, Públi
 |---|---|
 | `index.html` | la page |
 | `css/style.css` | le design (thème clair/sombre automatique) |
-| `js/data-pt.js`, `js/data-en.js` | le contenu des leçons et du test de niveau (facile à enrichir) |
+| `js/data-pt.js`, `js/data-en.js` | les leçons Pro et Débrouille, et le test de niveau |
+| `js/data-pt-bases.js`, `js/data-en-bases.js` | les leçons Bases et Quotidien |
 | `js/culture.js` | histoire, anecdotes, codes culturels, quiz, sources d'actu |
 | `js/engine.js` | test adaptatif, répétition espacée, correction, voix |
 | `js/app.js` | l'interface |
