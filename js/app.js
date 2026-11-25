@@ -12,12 +12,13 @@
 
   /* ====================== ÉTAT ====================== */
   const DEFAULT = {
-    v: 2, name: "", onboarded: false, current: "pt", theme: "bases",
-    settings: { sound: true, slow: false, goal: 50, look: "auto", motion: true },
+    v: 3, name: "", onboarded: false, current: "pt", theme: "bases",
+    settings: { sound: true, slow: false, goal: 50, look: "light", motion: true },
     langs: {}, activity: {}, streak: { count: 0, last: null, best: 0 }, badges: {}
   };
   let S = load();
   if ((S.v || 1) < 2) { S.v = 2; S.theme = "bases"; }
+  if (S.v < 3) { S.v = 3; S.settings.look = "light"; }
   function load() {
     try { const raw = localStorage.getItem(KEY); if (raw) return Object.assign(structuredClone(DEFAULT), JSON.parse(raw)); } catch (e) { }
     return structuredClone(DEFAULT);

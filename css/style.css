@@ -32,18 +32,18 @@
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --bg: #fff7f3; --bg2: #fde6e2; --text: #2d1b22; --muted: #7d636b;
-    --card: rgba(255, 255, 255, .66); --card-strong: rgba(255, 255, 255, .88); --border: rgba(150, 60, 70, .13);
-    --shadow: 0 10px 35px rgba(150, 60, 60, .13); --blob-op: .4;
+    --bg: #fffbf8; --bg2: #fff1ec; --text: #2d1b22; --muted: #7d636b;
+    --card: rgba(255, 255, 255, .82); --card-strong: rgba(255, 255, 255, .95); --border: rgba(150, 60, 70, .11);
+    --shadow: 0 8px 30px rgba(170, 80, 70, .09); --blob-op: .22;
     --soft: rgba(255, 107, 74, .12); --soft2: rgba(229, 72, 122, .12);
     --ok-bg: rgba(60, 190, 130, .15); --ko-bg: rgba(255, 90, 106, .13);
     color-scheme: light;
   }
 }
 :root[data-theme="light"] {
-  --bg: #fff7f3; --bg2: #fde6e2; --text: #2d1b22; --muted: #7d636b;
-  --card: rgba(255, 255, 255, .66); --card-strong: rgba(255, 255, 255, .88); --border: rgba(150, 60, 70, .13);
-  --shadow: 0 10px 35px rgba(150, 60, 60, .13); --blob-op: .4;
+  --bg: #fffbf8; --bg2: #fff1ec; --text: #2d1b22; --muted: #7d636b;
+  --card: rgba(255, 255, 255, .82); --card-strong: rgba(255, 255, 255, .95); --border: rgba(150, 60, 70, .11);
+  --shadow: 0 8px 30px rgba(170, 80, 70, .09); --blob-op: .22;
   --soft: rgba(255, 107, 74, .12); --soft2: rgba(229, 72, 122, .12);
   --ok-bg: rgba(60, 190, 130, .15); --ko-bg: rgba(255, 90, 106, .13);
   color-scheme: light;
@@ -73,8 +73,8 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
 /* ---------------- Lampe à lave ---------------- */
 .lava { position: fixed; inset: 0; z-index: -2; overflow: hidden; filter: blur(60px) saturate(1.2); pointer-events: none; }
 .blob { position: absolute; border-radius: 50%; opacity: var(--blob-op); mix-blend-mode: screen; will-change: transform; }
-:root[data-theme="light"] .blob { mix-blend-mode: multiply; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .blob { mix-blend-mode: multiply; } }
+:root[data-theme="light"] .blob { mix-blend-mode: normal; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .blob { mix-blend-mode: normal; } }
 .b1 { width: 46vmax; height: 46vmax; background: var(--blob1); left: -10vmax; top: 50vh; animation: lava1 34s ease-in-out infinite; }
 .b2 { width: 40vmax; height: 40vmax; background: var(--blob2); right: -12vmax; top: -10vh; animation: lava2 40s ease-in-out infinite; }
 .b3 { width: 28vmax; height: 28vmax; background: var(--blob3); left: 35vw; top: 70vh; animation: lava3 28s ease-in-out infinite; }
