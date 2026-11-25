@@ -65,7 +65,36 @@
     const [uid, kind, i] = key.split("|"); const u = UNIT[uid]; if (!u) return null;
     const it = kind === "v" ? u._v[+i] : u._p[+i]; return it ? { u, kind, it, key } : null;
   }
-  const say = (text) => { if (!E.speak(spoken(text), ttsTag(), S.settings.slow)) toast("🔇 Synthèse vocale indisponible dans ce navigateur"); };
+  const langAdj = () => S.current === "pt" ? "portugaise" : "anglaise";
+  const prefVoice = () => (S.settings.voices || {})[S.current];
+  let lastVoiceWarn = 0;
+  function say(text, slow) {
+    const r = E.speak(spoken(text), ttsTag(), slow ?? S.settings.slow, prefVoice());
+    if (r !== "ok" && Date.now() - lastVoiceWarn > 8000) {
+      lastVoiceWarn = Date.now();
+      toast(r === "novoice" ? `🔇 Aucune voix ${langAdj()} sur cet appareil — voir <a href="#settings">Réglages → Voix</a>` : "🔇 Synthèse vocale indisponible dans ce navigateur", 5000);
+    }
+  }
+  function voiceHelp() {
+    const pt = S.current === "pt";
+    return `<details class="glossary"><summary>❓ Comment avoir une meilleure voix ${pt ? "portugaise 🇵🇹" : "anglaise 🇬🇧"} ?</summary>
+      <ul class="checks">
+        <li><b>Le plus simple : ouvre l'appli avec Microsoft Edge.</b> Il a des voix « Online (Natural) » très réalistes${pt ? " (ex. <i>Raquel</i> ou <i>Duarte</i> – Portuguese (Portugal))" : " (ex. <i>Sonia</i> ou <i>Ryan</i> – English (United Kingdom))"}. Il faut être connectée à Internet.</li>
+        <li><b>Windows</b> : Paramètres → Heure et langue → Voix (Speech) → <i>Ajouter des voix</i> → ${pt ? "« Portugais (Portugal) »" : "« Anglais (Royaume-Uni) »"}, puis redémarre le navigateur.</li>
+        <li><b>Mac</b> : Réglages Système → Accessibilité → Contenu énoncé → Voix du système → <i>Gérer les voix</i> → ${pt ? "Portugais (Portugal), ex. « Joana »" : "Anglais (Royaume-Uni), ex. « Daniel »"}.</li>
+        <li><b>Chrome</b> a des voix Google ${pt ? "pour le portugais du Brésil seulement (pas du Portugal)" : "britanniques et américaines intégrées"}.</li>
+      </ul></details>`;
+  }
+  function voicePanel() {
+    if (!E.hasTTS()) return `<p class="muted">❌ Synthèse vocale indisponible dans ce navigateur : utilise Edge ou Chrome.</p>`;
+    const list = E.voicesFor(ttsTag()), cur = E.pickVoice(ttsTag(), prefVoice());
+    if (!list.length) return `<p class="hint">⚠️ Aucune voix ${langAdj()} n'est installée dans ce navigateur : sans elle, ton ordinateur lirait avec un accent français. Suis l'aide ci-dessous.</p>${voiceHelp().replace("<details", "<details open")}`;
+    const wrongVariant = cur && cur.lang.replace("_", "-").toLowerCase() !== ttsTag().toLowerCase();
+    return `<div class="voice-row"><select id="voiceSel">${list.map(v => `<option value="${esc(v.name)}" ${cur && v.name === cur.name ? "selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("")}</select>
+      <button class="btn" data-act="voiceTest">🔊 Tester</button></div>
+      ${wrongVariant ? `<p class="hint">ℹ️ Pas de voix ${LD().variants[L().variant].label} sur cet appareil : j'utilise ${esc(cur.lang)} en attendant.</p>` : ""}
+      ${voiceHelp()}`;
+  }
 
   /* ====================== PROGRESSION / XP ====================== */
   function today() { const d = E.todayStr(); return S.activity[d] || (S.activity[d] = { xp: 0, ex: 0, ok: 0, secs: 0 }); }
@@ -243,6 +272,7 @@
         ${l.test && daysSince >= 14 ? `<button class="btn" data-act="go" data-v="test">Faire mon bilan</button>` : ""}
       </div>
     </section>
+    ${E.hasTTS() && window.speechSynthesis.getVoices().length && !E.voicesFor(ttsTag()).length ? `<section class="card glass pop"><h3>🔇 Pas de voix ${langAdj()} sur cet appareil</h3><p class="muted">Sans elle, les écoutes seraient lues avec un accent français. Ouvre l'appli avec <b>Microsoft Edge</b> ou installe une voix.</p><button class="btn" data-act="go" data-v="settings">Régler la voix</button></section>` : ""}
     ${weakSkillCard()}`;
   }
   function segBtns() {
@@ -610,6 +640,7 @@
     <section class="grid-2">
       <div class="card glass pop"><h3>Profil</h3><label class="field"><span>Prénom</span><input id="setName" value="${esc(S.name)}" maxlength="30"></label>
         <h3>Langue active</h3><div class="choice-row">${Object.values(DATA).map(d => opt("setLang", d.code, S.current, `${d.flag} ${d.name}`)).join("")}</div>
+        <h3>🔊 Voix (${LD().name})</h3>${voicePanel()}
         <h3>Variante (${LD().name})</h3><div class="choice-row">${Object.entries(LD().variants).map(([k, v]) => opt("setVariant", k, l.variant, v.label)).join("")}</div>
         <p class="tiny muted">La variante choisit la voix et le mot affiché en premier quand les deux pays diffèrent.</p></div>
       <div class="card glass pop" style="--d:1"><h3>Objectif quotidien</h3><div class="choice-row">${[[20, "Cool · 20"], [50, "Régulier · 50"], [100, "Sérieux · 100"], [150, "Intense · 150"]].map(([v, t]) => opt("setGoal", v, st.goal, t + " XP")).join("")}</div>
@@ -972,7 +1003,8 @@
   const ACT = {
     go: (el) => { closeModal(); go(el.dataset.v); },
     say: (el) => say(el.dataset.t),
-    sayslow: (el) => { E.speak(spoken(el.dataset.t), ttsTag(), true); },
+    sayslow: (el) => say(el.dataset.t, true),
+    voiceTest: () => say(S.current === "pt" ? "Olá! Bem-vinda a Lisboa. Vamos tomar um café?" : "Hello! Welcome to London. Shall we grab a coffee?"),
     switchLang: () => { S.current = S.current === "pt" ? "en" : "pt"; L(); save(); toast(`${LD().flag} Tu travailles maintenant le <b>${LD().name.toLowerCase()}</b>`); route(); },
     theme: (el) => { S.theme = el.dataset.v; save(); route(); },
     unit: (el) => openModal(unitSheet(UNIT[el.dataset.u])),
@@ -1032,6 +1064,7 @@
     const el = e.target;
     if (el.matches("input[type=checkbox][data-act]")) ACT[el.dataset.act](el);
     if (el.id === "setName") { S.name = el.value.trim() || S.name; save(); }
+    if (el.id === "voiceSel") { S.settings.voices = S.settings.voices || {}; S.settings.voices[S.current] = el.value; save(); ACT.voiceTest(); route(); }
     if (el.id === "importFile" && el.files[0]) {
       const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(r.result); if (!d.langs) throw 0; S = Object.assign(structuredClone(DEFAULT), d); save(); applyLook(); toast("✅ Progrès importés"); route(); } catch (err) { toast("❌ Fichier invalide"); } }; r.readAsText(el.files[0]);
     }
@@ -1062,6 +1095,8 @@
       c.onpointerleave = () => { c.style.setProperty("--rx", "0deg"); c.style.setProperty("--ry", "0deg"); };
     });
   }
+
+  document.addEventListener("voices-ready", () => { if (S.onboarded && !T && (location.hash === "#settings")) route(); });
 
   /* ====================== DÉMARRAGE ====================== */
   applyLook();

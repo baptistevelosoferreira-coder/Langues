@@ -227,23 +227,58 @@
     return { who: p[0], t: p[1], fr: p[2], wrong: p.slice(3) };
   }
 
-  /* ---------------------- Voix (TTS) ---------------------- */
+  /* ---------------------- Voix (TTS) ----------------------
+     On choisit TOUJOURS une voix native de la langue cible (jamais la voix française par défaut).
+     Priorité : voix choisie dans les Réglages > bonne variante (pt-PT…) > voix « naturelles » en ligne > autre variante. */
   let voices = [];
-  function loadVoices() { try { voices = window.speechSynthesis ? speechSynthesis.getVoices() : []; } catch (e) { voices = []; } }
-  if (window.speechSynthesis) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
-  function speak(text, langTag, slow) {
-    if (!window.speechSynthesis || !text) return false;
-    try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = langTag;
-      const base = langTag.slice(0, 2);
-      const v = voices.find(v => v.lang === langTag) || voices.find(v => v.lang && v.lang.replace("_", "-") === langTag) || voices.find(v => v.lang && v.lang.startsWith(base));
-      if (v) u.voice = v;
-      u.rate = slow ? 0.7 : 0.95;
-      speechSynthesis.speak(u);
-      return true;
-    } catch (e) { return false; }
+  const vlang = (v) => (v.lang || "").replace("_", "-").toLowerCase();
+  function loadVoices() { try { voices = window.speechSynthesis ? speechSynthesis.getVoices() : []; } catch (e) { voices = []; } return voices; }
+  if (window.speechSynthesis) { loadVoices(); speechSynthesis.addEventListener ? speechSynthesis.addEventListener("voiceschanged", () => { loadVoices(); document.dispatchEvent(new Event("voices-ready")); }) : (speechSynthesis.onvoiceschanged = loadVoices); }
+  function voicesFor(langTag) {
+    const base = langTag.slice(0, 2).toLowerCase();
+    if (!voices.length) loadVoices();
+    return voices.filter(v => vlang(v).startsWith(base));
+  }
+  function voiceScore(v, langTag) {
+    const n = v.name.toLowerCase(); let s = 0;
+    if (vlang(v) === langTag.toLowerCase()) s += 100;
+    if (/natural|neural|online|premium|enhanced|siri/.test(n)) s += 30;
+    if (/google/.test(n)) s += 20;
+    if (/microsoft/.test(n)) s += 10;
+    if (/compact|eloquence|espeak/.test(n)) s -= 20;
+    return s;
+  }
+  function pickVoice(langTag, preferred) {
+    const list = voicesFor(langTag);
+    if (!list.length) return null;
+    if (preferred) { const v = list.find(v => v.name === preferred); if (v) return v; }
+    return list.slice().sort((a, b) => voiceScore(b, langTag) - voiceScore(a, langTag))[0];
+  }
+  // Renvoie "ok", "novoice" (aucune voix de cette langue sur l'appareil) ou "unsupported"
+  function speak(text, langTag, slow, preferred) {
+    if (!window.speechSynthesis) return "unsupported";
+    if (!text) return "ok";
+    const go = () => {
+      const v = pickVoice(langTag, preferred);
+      if (!v) return "novoice";
+      try {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.voice = v; u.lang = v.lang;
+        u.rate = slow ? 0.7 : 0.92;
+        speechSynthesis.speak(u);
+        return "ok";
+      } catch (e) { return "unsupported"; }
+    };
+    if (!voices.length) loadVoices();
+    if (!voices.length) { // Chrome charge les voix en différé : on attend un instant
+      let done = false;
+      const once = () => { if (done) return; done = true; go(); };
+      document.addEventListener("voices-ready", once, { once: true });
+      setTimeout(() => { loadVoices(); once(); }, 700);
+      return "ok";
+    }
+    return go();
   }
   const hasTTS = () => !!window.speechSynthesis;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -285,6 +320,6 @@
     thetaToLevel, thetaToScore, levelIdx, AdaptiveTest, eloUpdate,
     srsUpdate, SRS_DAYS, checkTyped, similarity, norm,
     parseVocab, parsePhrase, parseLine,
-    speak, hasTTS, hasSR, listen, SFX
+    speak, voicesFor, pickVoice, hasTTS, hasSR, listen, SFX
   };
 })();
