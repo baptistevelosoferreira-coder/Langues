@@ -168,7 +168,7 @@
     if (!S.settings.motion) return;
     const c = document.createElement("canvas"); c.className = "confetti"; document.body.appendChild(c);
     const ctx = c.getContext("2d"); c.width = innerWidth; c.height = innerHeight;
-    const cols = ["#ff7a59", "#ffc857", "#7c5cff", "#2ec4b6", "#ff5d8f", "#4cc9f0"];
+    const cols = ["#ff6b4a", "#ffb26b", "#e5487a", "#ff8a5c", "#ffd3b8", "#c93d6e"];
     const P = Array.from({ length: n }, () => ({ x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight * .35, vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 4, r: Math.random() * 6 + 4, c: cols[E.rnd(cols.length)], a: Math.random() * 6, va: (Math.random() - .5) * .3 }));
     let f = 0; (function tick() {
       ctx.clearRect(0, 0, c.width, c.height);
@@ -246,48 +246,56 @@
   const STEP_NAMES = ["Vocabulaire", "Phrases & grammaire", "Mise en situation"];
   const STEP_ICONS = ["🧠", "🧩", "🎭"];
 
+  const sec = (t) => `<h2 class="sec">${t}</h2>`;
   function viewHome() {
     const l = L(), lv = E.thetaToLevel(dynTheta()), sc = srsCounts(), a = today(), goal = S.settings.goal;
     const nx = nextLesson(); const exp = dailyExpression();
     const daysSince = l.test ? E.daysBetween(l.test.date, E.todayStr()) : null;
     const hour = new Date().getHours(); const hello = hour < 6 ? "Bonne nuit" : hour < 18 ? "Bonjour" : "Bonsoir";
     const cpNext = nextCheckpoint();
+    const units = LD().themes[S.theme], doneSteps = units.reduce((n, u) => n + unitProg(u), 0), TH = THEMES.find(t => t.k === S.theme);
+    const noVoice = E.hasTTS() && window.speechSynthesis.getVoices().length && !E.voicesFor(ttsTag()).length;
+    const weak = l.test ? Object.entries(l.skills).sort((x, y) => x[1].t - y[1].t)[0] : null;
+    const todo = (ico, title, sub, btn, done) => `<div class="todo ${done ? "done" : ""}"><span class="todo-ico">${done ? "✅" : ico}</span><div><b>${title}</b><small class="muted">${sub}</small></div>${btn || ""}</div>`;
     return `
-    <section class="hero">
-      <div><h1>${hello} ${esc(S.name)} <span class="wave">👋</span></h1>
-      <p class="muted">${l.test ? `Ton niveau en ${LD().name.toLowerCase()} : <b>${lv.label}</b> — ${E.LEVEL_INFO[lv.code]}` : `Commence par évaluer ton niveau : tout le parcours s'adaptera à toi.`}</p></div>
-    </section>
-    ${!l.test ? `<section class="card glass cta-test pop">
-        <div class="cta-ico">🎯</div>
-        <div><h2>Test de niveau adaptatif</h2><p>10-15 min · 14 à 26 questions qui s'adaptent à tes réponses (comme les tests Linguaskill / EF SET) · grammaire, vocabulaire, lecture, écoute.</p></div>
+    <section class="hero"><div><h1>${hello} ${esc(S.name)} <span class="wave">👋</span></h1>
+      <p class="muted">${l.test ? `Ton niveau en ${LD().name.toLowerCase()} : <b>${lv.label}</b> — ${E.LEVEL_INFO[lv.code]}` : `Commence par évaluer ton niveau : tout le parcours s'adaptera à toi.`}</p></div></section>
+    ${!l.test ? `<section class="card glass cta-test pop"><div class="cta-ico">🎯</div>
+        <div><h2>Test de niveau adaptatif</h2><p class="muted">10-15 min · 14 à 26 questions qui s'adaptent à tes réponses · grammaire, vocabulaire, lecture, écoute.</p></div>
         <button class="btn primary xl" data-act="go" data-v="test">Évaluer mon niveau</button></section>` : ""}
+
+    ${sec("Continuer")}
+    <section class="card glass continue pop">
+      <div class="seg" data-seg="theme">${segBtns()}</div>
+      ${nx ? `<div class="cont-grid">
+          <div class="cont-body"><div class="unit-ico">${nx.u.icon}</div><div><span class="tag">${nx.u.lvl}</span> <span class="tag soft">${STEP_ICONS[nx.step]} Leçon ${nx.step + 1}/3 · ${STEP_NAMES[nx.step]}</span><h2>${esc(nx.u.title)}</h2><p class="muted">${esc(nx.u.desc)}</p></div></div>
+          <div class="cont-side"><small class="muted">Parcours ${TH.label} : ${doneSteps}/${units.length * 3} leçons</small><div class="bar"><i style="width:${doneSteps / (units.length * 3) * 100}%"></i></div>
+            <button class="btn primary xl shine" data-act="startLesson" data-u="${nx.u.id}" data-s="${nx.step}">▶ Continuer</button></div>
+        </div>` : `<p>Bravo, tu as terminé ce parcours ! 🎉 Choisis-en un autre ou passe un bilan.</p>`}
+    </section>
+
+    ${sec("Aujourd'hui")}
     <section class="grid-4">
-      <div class="card glass stat pop" style="--d:0">${ring(a.xp / goal, 92, 10, `${Math.min(999, a.xp)}<tspan class="ring-small" x="50%" dy="16">/${goal} XP</tspan>`)}<div><h3>Objectif du jour</h3><p class="muted">${a.xp >= goal ? "Objectif atteint 🎉" : `Encore ${goal - a.xp} XP`}</p></div></div>
+      <div class="card glass stat pop" style="--d:0">${ring(a.xp / goal, 84, 9, `${Math.min(999, a.xp)}<tspan class="ring-small" x="50%" dy="15">/${goal} XP</tspan>`)}<div><h3>Objectif</h3><p class="muted">${a.xp >= goal ? "Atteint 🎉" : `Encore ${goal - a.xp} XP`}</p></div></div>
       <div class="card glass stat pop" style="--d:1"><div class="big-emoji ${streakAlive() ? "flame" : ""}">🔥</div><div><h3>${streakAlive()} jour${streakAlive() > 1 ? "s" : ""}</h3><p class="muted">Record : ${S.streak.best}</p></div></div>
-      <div class="card glass stat pop clickable" style="--d:2" data-act="go" data-v="review"><div class="big-emoji">🔁</div><div><h3>${sc.due} révision${sc.due > 1 ? "s" : ""}</h3><p class="muted">${sc.learned} mots · ${sc.mastered} maîtrisés</p></div></div>
-      <div class="card glass stat pop clickable" style="--d:3" data-act="go" data-v="progress"><div class="lvl-badge">${l.test ? lv.label : "?"}</div><div><h3>Score ${l.test ? E.thetaToScore(dynTheta()) : "–"}/100</h3><p class="muted">${l.test ? levelBarMini(dynTheta()) : "Pas encore évalué"}</p></div></div>
+      <div class="card glass stat pop clickable" style="--d:2" data-act="go" data-v="review"><div class="big-emoji">🧠</div><div><h3>${sc.learned} mots</h3><p class="muted">${sc.mastered} maîtrisés</p></div></div>
+      <div class="card glass stat pop clickable" style="--d:3" data-act="go" data-v="progress"><div class="lvl-badge">${l.test ? lv.label : "?"}</div><div><h3>${l.test ? E.thetaToScore(dynTheta()) + "/100" : "–"}</h3><p class="muted">${l.test ? levelBarMini(dynTheta()) : "Pas encore évalué"}</p></div></div>
     </section>
-    <section class="grid-2">
-      <div class="card glass continue pop" style="--d:4">
-        <div class="seg" data-seg="theme">${segBtns()}</div>
-        ${nx ? `<div class="cont-body"><div class="unit-ico">${nx.u.icon}</div><div><span class="tag">${nx.u.lvl}</span> <span class="tag soft">${STEP_ICONS[nx.step]} Leçon ${nx.step + 1}/3 · ${STEP_NAMES[nx.step]}</span><h2>${esc(nx.u.title)}</h2><p class="muted">${esc(nx.u.desc)}</p></div></div>
-          <button class="btn primary xl shine" data-act="startLesson" data-u="${nx.u.id}" data-s="${nx.step}">▶ Continuer</button>`
-        : `<p>Bravo, tu as terminé ce thème ! 🎉 Passe un bilan pour mesurer tes progrès.</p>`}
-      </div>
-      <div class="card glass pop" style="--d:5">
-        <h3>💬 Expression du jour</h3>
-        <div class="expr"><button class="audio-btn" data-act="say" data-t="${esc(mainOf(exp))}">🔊</button><div><b>${showOf(exp)}</b><p class="muted">${esc(exp.fr)}</p></div></div>
-        <hr>
-        <h3>🏁 Prochain checkpoint</h3>
-        ${cpNext ? `<p class="muted">${cpNext.label} — termine ${cpNext.left} leçon${cpNext.left > 1 ? "s" : ""} pour le débloquer.</p><div class="bar"><i style="width:${cpNext.pct * 100}%"></i></div>` : `<p class="muted">Tous les checkpoints de ce thème sont validés ✅</p>`}
-        <hr>
-        <h3>📅 Bilan de niveau</h3>
-        <p class="muted">${!l.test ? "Après ton test initial." : daysSince >= 14 ? `Ça fait ${daysSince} jours : c'est le moment de mesurer tes progrès !` : `Prochain bilan conseillé dans ${14 - daysSince} jour${14 - daysSince > 1 ? "s" : ""}.`}</p>
-        ${l.test && daysSince >= 14 ? `<button class="btn" data-act="go" data-v="test">Faire mon bilan</button>` : ""}
-      </div>
-    </section>
-    ${E.hasTTS() && window.speechSynthesis.getVoices().length && !E.voicesFor(ttsTag()).length ? `<section class="card glass pop"><h3>🔇 Pas de voix ${langAdj()} sur cet appareil</h3><p class="muted">Sans elle, les écoutes seraient lues avec un accent français. Ouvre l'appli avec <b>Microsoft Edge</b> ou installe une voix.</p><button class="btn" data-act="go" data-v="settings">Régler la voix</button></section>` : ""}
-    ${weakSkillCard()}`;
+
+    <div class="home-split">
+      <div>${sec("À faire")}
+        <section class="card glass todo-list pop">
+          ${noVoice ? todo("🔇", `Installer une voix ${langAdj()}`, "Sinon les écoutes ont un accent français.", `<button class="btn" data-act="go" data-v="settings">Régler</button>`) : ""}
+          ${todo("🔁", sc.due ? `${sc.due} carte${sc.due > 1 ? "s" : ""} à réviser` : "Révisions à jour", sc.due ? "Quelques minutes pour ancrer le vocabulaire." : "Reviens demain pour les prochaines.", sc.due ? `<button class="btn" data-act="go" data-v="review">Réviser</button>` : "", !sc.due)}
+          ${todo("⚡", a.xp >= goal ? "Objectif du jour atteint" : `Gagner ${goal - a.xp} XP`, "Une leçon rapporte environ 100 XP.", a.xp >= goal ? "" : (nx ? `<button class="btn" data-act="startLesson" data-u="${nx.u.id}" data-s="${nx.step}">Leçon</button>` : ""), a.xp >= goal)}
+          ${weak ? todo(E.SKILLS[weak[0]].icon, `Renforcer : ${E.SKILLS[weak[0]].label}`, `Ta compétence la plus basse (${E.thetaToLevel(weak[1].t).label}).`, `<button class="btn" data-act="practice" data-v="${weak[0]}">S'entraîner</button>`) : ""}
+          ${todo("💬", "Pratiquer avec l'IA", "Une conversation libre, corrigée message par message.", `<button class="btn" data-act="go" data-v="chat">Discuter</button>`)}
+          ${cpNext ? todo("🏁", cpNext.label, `Encore ${cpNext.left} leçon${cpNext.left > 1 ? "s" : ""} pour le débloquer.<span class="bar sm"><i style="width:${cpNext.pct * 100}%"></i></span>`, "") : todo("🏁", "Checkpoints", "Tous validés pour ce parcours.", "", true)}
+          ${l.test ? todo("📅", "Bilan de niveau", daysSince >= 14 ? `Ton dernier bilan date de ${daysSince} jours.` : `Conseillé dans ${14 - daysSince} jour${14 - daysSince > 1 ? "s" : ""}.`, daysSince >= 14 ? `<button class="btn" data-act="go" data-v="test">Bilan</button>` : "") : ""}
+        </section></div>
+      <div>${sec("Expression du jour")}
+        <section class="card glass expr-card pop"><button class="audio-btn lg" data-act="say" data-t="${esc(mainOf(exp))}">🔊</button><div class="expr-word">${showOf(exp)}</div><p class="muted">${esc(exp.fr)}</p></section></div>
+    </div>`;
   }
   function segBtns() {
     return THEMES.map(t => `<button class="${S.theme === t.k ? "on" : ""}" data-act="theme" data-v="${t.k}">${t.label}</button>`).join("");
@@ -335,6 +343,7 @@
     let html = `<section class="hero"><div><h1>Parcours ${TH.title}</h1>
       <p class="muted">${TH.desc}</p></div>
       <div class="seg" data-seg="theme">${segBtns()}</div></section>
+      ${sec("Ton chemin")}
       <p class="tiny muted center">Les unités de ton niveau ou en dessous sont déjà ouvertes · ✨ = recommandé pour toi · 🏁 = checkpoint tous les 2 unités</p>
       <section class="path">`;
     units.forEach((u, i) => {
@@ -383,13 +392,15 @@
     const max = Math.max(1, ...boxes);
     const lab = ["Nouveau", "1 j", "3 j", "1 sem", "2 sem", "1 mois", "2 mois"];
     return `<section class="hero"><div><h1>Révisions 🔁</h1><p class="muted">Répétition espacée (méthode Leitner, comme Anki) : chaque mot revient juste avant que tu l'oublies. Plus tu réussis, plus l'intervalle s'allonge.</p></div></section>
+    ${sec("Aujourd'hui")}
     <section class="grid-2">
       <div class="card glass pop"><div class="review-cta">${ring(sc.due ? 1 : 0, 120, 12, `${sc.due}`)}<div><h2>${sc.due ? `${sc.due} carte${sc.due > 1 ? "s" : ""} à revoir` : "Rien à réviser 🎉"}</h2><p class="muted">${sc.due ? "Une session = 15 cartes max, ~5 min." : "Reviens demain, ou entraîne-toi librement."}</p>
       <button class="btn primary xl" data-act="review" ${sc.due ? "" : "disabled"}>Lancer la révision</button></div></div></div>
       <div class="card glass pop" style="--d:1"><h3>📦 Tes boîtes de mémorisation</h3><div class="boxes">${boxes.map((n, i) => `<div class="box"><div class="box-bar"><i style="height:${n / max * 100}%"></i></div><b>${n}</b><small>${lab[i]}</small></div>`).join("")}</div>
       <p class="tiny muted">${sc.learned} éléments en cours d'apprentissage · ${sc.mastered} maîtrisés (intervalle ≥ 2 semaines)</p></div>
     </section>
-    <section class="card glass pop" style="--d:2"><h3>🎯 Entraînement ciblé par compétence</h3><p class="muted">Génère 10 exercices sur ce que tu as déjà vu, centrés sur une compétence.</p>
+    ${sec("Entraînement ciblé")}
+    <section class="card glass pop" style="--d:2"><h3>🎯 Par compétence</h3><p class="muted">Génère 10 exercices sur ce que tu as déjà vu, centrés sur une compétence.</p>
       <div class="skill-btns">${Object.entries(E.SKILLS).map(([k, s]) => `<button class="btn ghost" data-act="practice" data-v="${k}">${s.icon} ${s.label}</button>`).join("")}</div></section>`;
   }
 
@@ -399,17 +410,21 @@
     const c = C();
     const list = (arr) => arr.map((x, i) => `<div class="tipline pop" style="--d:${i}"><span class="tl-ico">${x[0]}</span><div><b>${esc(x[1])}</b><p class="muted">${esc(x[2])}</p></div></div>`).join("");
     return `<section class="hero"><div><h1>Culture & actu ${c.flag} <span class="grad">${esc(c.country)}</span></h1><p class="muted">${esc(c.intro)}</p></div></section>
+    ${sec("Actualités")}
     <section class="card glass pop"><div class="news-head"><h3>📰 Les dernières actus — en ${LD().name.toLowerCase()} dans le texte</h3><button class="btn ghost" data-act="newsRefresh">🔄 Actualiser</button></div>
       <p class="tiny muted">Lecture en VO : lis le titre, écoute-le 🔊, devine le sens, puis ouvre l'article. +3 XP par article ouvert.</p>
       <div id="newsList" class="news"><div class="news-skel"></div><div class="news-skel"></div><div class="news-skel"></div></div></section>
+    ${sec("Histoire & anecdotes")}
     <section class="grid-2">
       <div class="card glass pop"><h3>🏛️ Les grandes dates</h3><ol class="timeline">${c.timeline.map((t, i) => `<li style="--d:${i}"><span class="tl-year">${esc(t[0])}</span><div><b>${esc(t[1])}</b><p class="muted">${esc(t[2])}</p></div></li>`).join("")}</ol></div>
       <div class="card glass pop" style="--d:1"><h3>💡 Le savais-tu ?</h3><div class="facts">${c.facts.map((f, i) => `<div class="fact" style="--d:${i}"><span>${f[0]}</span><b>${esc(f[1])}</b><p>${esc(f[2])}</p></div>`).join("")}</div></div>
     </section>
+    ${sec("Vivre sur place")}
     <section class="grid-2">
       <div class="card glass pop"><h3>💼 Codes culturels au travail</h3>${list(c.pro)}</div>
       <div class="card glass pop" style="--d:1"><h3>🧭 Se débrouiller sur place</h3>${list(c.life)}</div>
     </section>
+    ${sec("Quiz")}
     <section class="card glass pop" id="quizBox"></section>`;
   }
   const NEWS_KEY = "lingualava.news.";
@@ -588,11 +603,13 @@ If the gender of the learner matters for an agreement and you do not know it, ac
     const st = chatStats(), ui = userIdx(), def = ui <= 1 ? "debutant" : ui <= 3 ? "intermediaire" : "avance";
     const lvl = S.chatLevel || def;
     return `<section class="hero"><div><h1>Conversation ${LD().flag} 💬</h1><p class="muted">Écris (ou dicte 🎤) tes réponses librement : l'IA analyse chaque message (note, version corrigée, erreurs expliquées) puis te répond en restant dans son rôle.</p></div></section>
+      ${sec("Ton bilan")}
       <section class="grid-4">${statTile("💬", st.sessions, "conversations")}${statTile("✉️", st.msgs, "messages envoyés")}${statTile("🎯", st.msgs ? Math.round(st.scoreSum / st.msgs) + "/100" : "–", "note moyenne")}${statTile("🤖", aiModel().includes("haiku") ? "Haiku" : "Opus", "modèle utilisé")}</section>
+      ${sec("Nouvelle conversation")}
       <section class="card glass pop"><h3>1. Choisis ton niveau</h3><div class="choice-row">${Object.entries(CHAT_LEVELS).map(([k, v]) => `<button class="choice ${lvl === k ? "sel" : ""}" data-act="chatLevel" data-v="${k}">${v.label} <small class="muted">${v.sub}</small>${k === def ? " ✨" : ""}</button>`).join("")}</div>
         <p class="tiny muted">✨ = conseillé d'après ton niveau actuel (${E.thetaToLevel(dynTheta()).label}).</p>
         <h3>2. Choisis une situation</h3><div class="scen-grid">${SCENARIOS.map((sc, i) => `<button class="scen" data-act="chatStart" data-v="${sc.k}" style="--d:${i}"><span>${sc.ico}</span><b>${sc.t}</b><small>${sc.d}</small></button>`).join("")}</div></section>
-      ${st.last.length ? `<section class="card glass pop"><h3>📒 Tes dernières erreurs à retenir</h3><ul class="err-list">${st.last.slice(-8).reverse().map(e => `<li><s>${esc(e.wrong)}</s> → <b>${esc(e.right)}</b> <small class="muted">${esc(e.explanation_fr)}</small></li>`).join("")}</ul></section>` : ""}`;
+      ${st.last.length ? `${sec("À retenir")}<section class="card glass pop"><h3>📒 Tes dernières erreurs</h3><ul class="err-list">${st.last.slice(-8).reverse().map(e => `<li><s>${esc(e.wrong)}</s> → <b>${esc(e.right)}</b> <small class="muted">${esc(e.explanation_fr)}</small></li>`).join("")}</ul></section>` : ""}`;
   }
   function chatRoom() {
     const sc = SCENARIOS.find(x => x.k === CH.sc);
@@ -695,31 +712,36 @@ If the gender of the learner matters for an agreement and you do not know it, ac
     const cps = allCheckpoints();
     return `<section class="hero"><div><h1>Mes progrès ${LD().flag}</h1><p class="muted">Suivi détaillé par compétence, aligné sur le Cadre européen (CECRL).</p></div></section>
     ${!l.test ? `<section class="card glass pop"><p>📌 Passe le <a href="#test">test de niveau</a> pour obtenir ton profil complet.</p></section>` : ""}
+    ${sec("Niveau")}
     <section class="grid-2">
       <div class="card glass pop"><h3>🎓 Niveau CECRL</h3>${cefrScale(certTheta(), dyn, l.test)}
         <div class="lvl-legend"><span><i class="dot cert"></i>Dernier test/bilan ${l.test ? `: <b>${E.thetaToLevel(l.test.theta).label}</b> (${l.test.date})` : ": –"}</span><span><i class="dot dyn"></i>Estimation en continu : <b>${lv.label}</b> · ${E.thetaToScore(dyn)}/100</span></div>
         <p class="muted">${E.LEVEL_INFO[lv.code]}</p></div>
       <div class="card glass pop" style="--d:1"><h3>🕸️ Profil de compétences</h3>${radar(l.skills)}</div>
     </section>
+    ${sec("Compétences")}
     <section class="card glass pop" style="--d:2"><h3>📊 Détail par compétence</h3><div class="skills">${Object.entries(E.SKILLS).map(([k, s]) => {
       const st = l.skills[k], slv = E.thetaToLevel(st.t), pct = E.thetaToScore(st.t);
       return `<div class="skill"><span class="sk-ico">${s.icon}</span><div class="sk-main"><div class="sk-top"><b>${s.label}</b><span class="tag">${slv.label}</span></div><div class="bar lg"><i style="width:${pct}%"></i>${[1, 2, 3, 4, 5].map(i => `<s style="left:${i / 6 * 100}%"></s>`).join("")}</div><small class="muted">${st.n} exercices · ${st.n ? Math.round(st.ok / st.n * 100) : 0} % de réussite</small></div></div>`;
     }).join("")}</div><div class="scale-labels">${E.LEVELS.map(x => `<span>${x}</span>`).join("")}</div></section>
+    ${sec("Activité")}
+    <section class="grid-4">
+      ${statTile("📚", sc.learned, "mots & phrases en cours")}${statTile("🏛️", sc.mastered, "maîtrisés")}${statTile("✅", acc + " %", "réussite globale")}${statTile("⏱️", Math.round(l.stats.secs / 60) + " min", "de pratique")}
+    </section>
     <section class="grid-2">
       <div class="card glass pop" style="--d:3"><h3>📈 Évolution du niveau</h3>${historyChart(l)}</div>
       <div class="card glass pop" style="--d:4"><h3>⚡ XP des 14 derniers jours</h3>${xpBars()}</div>
     </section>
     <section class="card glass pop" style="--d:5"><h3>🗓️ Régularité (16 semaines)</h3>${heatmap()}</section>
-    <section class="grid-4">
-      ${statTile("📚", sc.learned, "mots & phrases en cours")}${statTile("🏛️", sc.mastered, "maîtrisés")}${statTile("✅", acc + " %", "réussite globale")}${statTile("⏱️", Math.round(l.stats.secs / 60) + " min", "de pratique")}
-    </section>
+    ${sec("Objectifs & étapes")}
     <section class="grid-2">
       <div class="card glass pop"><h3>✅ Je sais faire… (${cur} → ${nextCode})</h3><p class="tiny muted">Coche ce que tu te sens capable de faire : c'est ton auto-évaluation, à comparer avec tes scores.</p>
         ${[cur, nextCode].filter((x, i, a) => a.indexOf(x) === i).map(code => `<h4>${code}</h4><ul class="cando">${E.CANDO[code].map((c, i) => { const k = code + i; return `<li><label><input type="checkbox" data-act="cando" data-v="${k}" ${l.cando[k] ? "checked" : ""}><span>${c}</span></label></li>`; }).join("")}</ul>`).join("")}</div>
       <div class="card glass pop" style="--d:1"><h3>🏁 Checkpoints</h3><ul class="cp-list">${cps.map(cp => { const r = l.cps[cp.key]; const th = THEMES.find(t => cp.key.includes("-" + t.k + "-")).label.split(" ")[0]; return `<li><span>${th} ${cp.label} <small class="muted">(${cp.units.map(u => u.title).join(" + ")})</small></span><b class="${r && r.best >= 75 ? "ok" : ""}">${r ? r.best + " %" : "–"}</b></li>`; }).join("")}</ul>
         <h3>🧪 Historique des tests</h3><ul class="cp-list">${l.history.slice().reverse().map(h => `<li><span>${h.src === "test" ? "🎯 Test initial" : "📅 Bilan"} · ${h.date}</span><b>${E.thetaToLevel(h.theta).label} · ${E.thetaToScore(h.theta)}/100</b></li>`).join("") || "<li class='muted'>Aucun test pour l'instant</li>"}</ul></div>
     </section>
-    <section class="card glass pop"><h3>🏅 Badges</h3><div class="badges">${Object.entries(BADGES).map(([k, b]) => `<div class="badge ${S.badges[k] ? "got" : ""}" title="${b[2]}"><span>${b[0]}</span><b>${b[1]}</b><small>${S.badges[k] ? S.badges[k] : b[2]}</small></div>`).join("")}</div></section>`;
+    ${sec("Badges")}
+    <section class="card glass pop"><div class="badges">${Object.entries(BADGES).map(([k, b]) => `<div class="badge ${S.badges[k] ? "got" : ""}" title="${b[2]}"><span>${b[0]}</span><b>${b[1]}</b><small>${S.badges[k] ? S.badges[k] : b[2]}</small></div>`).join("")}</div></section>`;
   }
   const statTile = (ico, v, lab) => `<div class="card glass stat pop"><div class="big-emoji">${ico}</div><div><h3>${v}</h3><p class="muted">${lab}</p></div></div>`;
   function cefrScale(cert, dyn, test) {
@@ -847,7 +869,7 @@ If the gender of the learner matters for an agreement and you do not know it, ac
         <div><h3>Par compétence</h3>${strengths.map(([k, s]) => `<div class="mini-skill"><span>${E.SKILLS[k].icon} ${E.SKILLS[k].label}</span><b>${E.thetaToLevel(s.theta).label}</b><small class="muted">${s.ok}/${s.n}</small></div>`).join("")}
           <p class="tiny muted">Estimations indicatives (peu de questions par compétence). Elles s'affinent ensuite à chaque exercice.</p></div>
         <div><h3>Réussite par niveau de question</h3>${E.LEVELS.filter(x => r.byLevel[x]).map(x => `<div class="mini-skill"><span>${x}</span><div class="bar"><i style="width:${r.byLevel[x].ok / r.byLevel[x].n * 100}%"></i></div><small class="muted">${r.byLevel[x].ok}/${r.byLevel[x].n}</small></div>`).join("")}
-          <h3>Ce que tu sais faire</h3><ul class="checks">${E.CANDO[lv.code].slice(0, 3).map(c => `<li>${c}</li>`).join("")}</ul></div>
+          <h3>Ce que tu sais faire</h3><ul class="checks">${(E.CANDO[lv.code] || E.CANDO.A1).slice(0, 3).map(c => `<li>${c}</li>`).join("")}</ul></div>
       </div>
       <div class="result-actions"><button class="btn primary xl" data-act="go" data-v="learn">Voir mon parcours personnalisé</button><button class="btn ghost" data-act="go" data-v="progress">Mes progrès</button></div>
     </section>`;
@@ -859,24 +881,31 @@ If the gender of the learner matters for an agreement and you do not know it, ac
   function viewSettings() {
     const l = L(), st = S.settings;
     const opt = (act, v, cur, label) => `<button class="choice ${String(cur) === String(v) ? "sel" : ""}" data-act="${act}" data-v="${v}">${label}</button>`;
-    return `<section class="hero"><div><h1>Réglages ⚙️</h1></div></section>
+    return `<section class="hero"><div><h1>Réglages ⚙️</h1><p class="muted">Langue, voix, rythme, apparence, IA et sauvegarde.</p></div></section>
+    ${sec("Profil & langue")}
     <section class="grid-2">
-      <div class="card glass pop"><h3>Profil</h3><label class="field"><span>Prénom</span><input id="setName" value="${esc(S.name)}" maxlength="30"></label>
-        <h3>Langue active</h3><div class="choice-row">${Object.values(DATA).map(d => opt("setLang", d.code, S.current, `${d.flag} ${d.name}`)).join("")}</div>
-        <h3>🔊 Voix (${LD().name})</h3>${voicePanel()}
-        <h3>Variante (${LD().name})</h3><div class="choice-row">${Object.entries(LD().variants).map(([k, v]) => opt("setVariant", k, l.variant, v.label)).join("")}</div>
+      <div class="card glass pop"><h3>👤 Profil</h3><label class="field"><span>Prénom</span><input id="setName" value="${esc(S.name)}" maxlength="30"></label>
+        <h3>🌍 Langue active</h3><div class="choice-row">${Object.values(DATA).map(d => opt("setLang", d.code, S.current, `${d.flag} ${d.name}`)).join("")}</div>
+        <h3>🗺️ Variante (${LD().name})</h3><div class="choice-row">${Object.entries(LD().variants).map(([k, v]) => opt("setVariant", k, l.variant, v.label)).join("")}</div>
         <p class="tiny muted">La variante choisit la voix et le mot affiché en premier quand les deux pays diffèrent.</p></div>
-      <div class="card glass pop" style="--d:1"><h3>Objectif quotidien</h3><div class="choice-row">${[[20, "Cool · 20"], [50, "Régulier · 50"], [100, "Sérieux · 100"], [150, "Intense · 150"]].map(([v, t]) => opt("setGoal", v, st.goal, t + " XP")).join("")}</div>
-        <h3>Apparence</h3><div class="choice-row">${opt("setLook", "auto", st.look, "🌓 Auto")}${opt("setLook", "dark", st.look, "🌙 Sombre")}${opt("setLook", "light", st.look, "☀️ Clair")}</div>
-        <h3>Confort</h3>
+      <div class="card glass pop" style="--d:1"><h3>🔊 Voix (${LD().name})</h3>${voicePanel()}</div>
+    </section>
+    ${sec("Rythme & apparence")}
+    <section class="grid-2">
+      <div class="card glass pop"><h3>🎯 Objectif quotidien</h3><div class="choice-row">${[[20, "Cool · 20"], [50, "Régulier · 50"], [100, "Sérieux · 100"], [150, "Intense · 150"]].map(([v, t]) => opt("setGoal", v, st.goal, t + " XP")).join("")}</div>
+        <h3>🎨 Apparence</h3><div class="choice-row">${opt("setLook", "auto", st.look, "🌓 Auto")}${opt("setLook", "dark", st.look, "🌙 Sombre")}${opt("setLook", "light", st.look, "☀️ Clair")}</div></div>
+      <div class="card glass pop" style="--d:1"><h3>🧘 Confort</h3>
         <label class="switch"><input type="checkbox" data-act="toggle" data-v="sound" ${st.sound ? "checked" : ""}><span></span> Effets sonores</label>
         <label class="switch"><input type="checkbox" data-act="toggle" data-v="slow" ${st.slow ? "checked" : ""}><span></span> Audio ralenti par défaut</label>
         <label class="switch"><input type="checkbox" data-act="toggle" data-v="motion" ${st.motion ? "checked" : ""}><span></span> Animations & fond lampe à lave</label>
         <p class="tiny muted">Audio : ${E.hasTTS() ? "✅ synthèse vocale disponible" : "❌ synthèse vocale indisponible"} · Micro : ${E.hasSR() ? "✅ reconnaissance vocale disponible" : "⚠️ reconnaissance vocale indisponible (utilise Chrome ou Edge)"}</p></div>
     </section>
-    <section class="card glass pop" style="--d:2"><h3>🤖 IA de conversation</h3>${aiSettingsHTML(false)}</section>
-    <section class="card glass pop" style="--d:2"><h3>💾 Sauvegarde</h3><p class="muted">Tes progrès sont stockés dans ce navigateur. Exporte-les régulièrement (ou pour changer d'ordinateur).</p>
-      <div class="choice-row"><button class="btn" data-act="export">⬇️ Exporter mes progrès</button><label class="btn ghost">⬆️ Importer<input type="file" id="importFile" accept=".json" hidden></label><button class="btn danger" data-act="resetLang">🗑️ Réinitialiser ${LD().name.toLowerCase()}</button></div></section>`;
+    ${sec("IA & sauvegarde")}
+    <section class="grid-2">
+      <div class="card glass pop"><h3>🤖 IA de conversation</h3>${aiSettingsHTML(false)}</div>
+      <div class="card glass pop" style="--d:1"><h3>💾 Sauvegarde</h3><p class="muted">Tes progrès sont stockés dans ce navigateur. Exporte-les régulièrement (ou pour changer d'ordinateur).</p>
+        <div class="choice-row col-btns"><button class="btn" data-act="export">⬇️ Exporter mes progrès</button><label class="btn ghost">⬆️ Importer<input type="file" id="importFile" accept=".json" hidden></label><button class="btn ghost danger" data-act="resetLang">🗑️ Réinitialiser ${LD().name.toLowerCase()}</button></div></div>
+    </section>`;
   }
 
   /* ====================== LEÇONS ====================== */
