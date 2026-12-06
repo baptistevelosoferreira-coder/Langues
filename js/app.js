@@ -5,7 +5,34 @@
   "use strict";
   const E = window.Engine;
   const DATA = window.LANG_DATA;
-  const KEY = "lingualava.v1";
+  /* ---------- Profils : chaque personne a sa propre progression sur le même navigateur ---------- */
+  const PKEY = "lingualava.profiles", CURKEY = "lingualava.profile";
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+  const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) { } };
+  const stateKey = (id) => id === "main" ? "lingualava.v1" : "lingualava.v1." + id;
+  const apiKeyKey = (id) => id === "main" ? "lingualava.apikey" : "lingualava.apikey." + id;
+  function profiles() {
+    try { const p = JSON.parse(lsGet(PKEY)); if (Array.isArray(p) && p.length) return p; } catch (e) { }
+    let name = ""; try { name = (JSON.parse(lsGet(stateKey("main"))) || {}).name || ""; } catch (e) { }
+    return [{ id: "main", name }];
+  }
+  let PID = lsGet(CURKEY) || "main";
+  if (!profiles().some(p => p.id === PID)) PID = "main";
+  // Lien personnel : …/index.html?profil=Etienne ouvre (ou crée) le profil « Etienne »
+  (function () {
+    let want = null; try { want = new URLSearchParams(location.search).get("profil"); } catch (e) { }
+    if (!want || !(want = want.trim().slice(0, 30))) return;
+    const list = profiles(), norm = (x) => (x || "").trim().toLowerCase();
+    let p = list.find(x => norm(x.name) === norm(want));
+    if (!p) {
+      p = { id: "p" + Date.now().toString(36), name: want }; list.push(p);
+      lsSet(PKEY, JSON.stringify(list)); lsSet(stateKey(p.id), JSON.stringify({ name: want }));
+    }
+    PID = p.id; lsSet(CURKEY, PID);
+    try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) { }
+  })();
+  const KEY = stateKey(PID), AKEY = apiKeyKey(PID);
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -16,6 +43,7 @@
     settings: { sound: true, slow: false, goal: 50, look: "light", motion: true },
     langs: {}, activity: {}, streak: { count: 0, last: null, best: 0 }, badges: {}
   };
+  if (!lsGet(PKEY)) lsSet(PKEY, JSON.stringify(profiles()));
   let S = load();
   if ((S.v || 1) < 2) { S.v = 2; S.theme = "bases"; }
   if (S.v < 3) { S.v = 3; S.settings.look = "light"; }
@@ -31,7 +59,11 @@
   ];
   const THEME_KEYS = THEMES.map(t => t.k);
   const allCheckpoints = () => THEME_KEYS.flatMap(checkpointsOf);
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
+  function save() {
+    lsSet(KEY, JSON.stringify(S));
+    const list = profiles(), me = list.find(p => p.id === PID);
+    if (me && me.name !== S.name) { me.name = S.name; lsSet(PKEY, JSON.stringify(list)); }
+  }
 
   const LD = () => DATA[S.current];
   function L(code = S.current) {
@@ -207,13 +239,29 @@
 
   function renderTop() {
     const l = L(), lv = E.thetaToLevel(dynTheta());
+    const me = profiles().find(p => p.id === PID) || { id: PID, name: S.name };
     $("#topstats").innerHTML = `
+      <button class="pill prof-pill" data-act="profiles" title="Changer de profil">${avatar({ id: PID, name: S.name || me.name })}<span>${esc(S.name || "Profil")}</span></button>
       <button class="pill lang-pill" data-act="switchLang" title="Changer de langue">${LD().flag} <span>${LD().name}</span> <i>⇄</i></button>
       <span class="pill" title="Série de jours">🔥 <b>${streakAlive()}</b></span>
       <span class="pill" title="XP aujourd'hui">⚡ <b>${today().xp}</b></span>
       <span class="pill lvl-pill" title="Niveau estimé">${l.test ? lv.label : "?"}</span>
       <a class="pill gear" href="#settings" title="Réglages">⚙️</a>`;
   }
+
+  /* ====================== PROFILS ====================== */
+  const avColor = (id) => ["#ff6b4a", "#e5487a", "#ff8a5c", "#c93d6e", "#f59e7a", "#b0335c"][[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 6];
+  const avatar = (p, big) => `<span class="av ${big ? "big" : ""}" style="background:${avColor(p.id)}">${esc((p.name || "?").trim().charAt(0).toUpperCase() || "?")}</span>`;
+  function profilesModal() {
+    const list = profiles();
+    openModal(`<div class="sheet-head"><div class="unit-ico">👥</div><div><h2>Qui apprend ?</h2><p class="muted">Chaque profil a sa propre progression : niveau, leçons, révisions, série, badges et clé API.</p></div></div>
+      <div class="profiles">${list.map(p => `<div class="prof ${p.id === PID ? "me" : ""}">
+          <button class="prof-main" data-act="profSwitch" data-v="${p.id}">${avatar(p, true)}<span><b>${esc(p.name || "Nouveau profil")}</b><small class="muted">${p.id === PID ? "Profil actuel" : "Ouvrir ce profil"}</small></span></button>
+          ${p.id !== PID && list.length > 1 ? `<button class="btn ghost danger sm" data-act="profDelete" data-v="${p.id}" title="Supprimer ce profil">🗑️</button>` : ""}</div>`).join("")}</div>
+      <button class="btn primary xl" data-act="profAdd">➕ Ajouter un profil</button>
+      <p class="tiny muted">Les profils restent dans ce navigateur. Pour utiliser un autre ordinateur, passe par Réglages → Exporter / Importer.</p>`);
+  }
+  function switchProfile(id) { save(); lsSet(CURKEY, id); location.hash = "#home"; location.reload(); }
 
   /* ====================== ONBOARDING ====================== */
   function viewOnboarding() {
@@ -223,7 +271,7 @@
       <div class="logo-big">🌋</div>
       <h1>Bienvenue sur <span class="grad">Lingua Lava</span></h1>
       <p class="muted">Ton coach perso pour progresser en <b>portugais 🇵🇹</b> et en <b>anglais 🇬🇧</b> — côté <b>pro</b> (marketing digital) et côté <b>débrouille</b> (vivre sur place).</p>
-      <label class="field"><span>Comment tu t'appelles ?</span><input id="onbName" maxlength="30" placeholder="Ton prénom" autocomplete="off"></label>
+      <label class="field"><span>Comment tu t'appelles ?</span><input id="onbName" maxlength="30" placeholder="Ton prénom" autocomplete="off" value="${esc(S.name)}"></label>
       <div class="field"><span>Par quelle langue on commence ?</span>
         <div class="choice-row">
           <button class="choice big sel" data-act="onbLang" data-v="pt">🇵🇹<b>Portugais</b><small>européen</small></button>
@@ -232,6 +280,7 @@
       </div>
       <button class="btn primary xl" data-act="onbGo">C'est parti ✨</button>
       <p class="tiny muted">Tes progrès sont enregistrés dans ce navigateur. Tu pourras les exporter dans Réglages.</p>
+      ${profiles().length > 1 ? `<button class="link" data-act="profiles">👥 Revenir à un autre profil</button>` : ""}
     </section>`;
     afterRender();
   }
@@ -535,7 +584,7 @@
     },
     required: ["feedback", "reply", "reply_fr", "suggestions", "new_words"], additionalProperties: false
   };
-  const aiKey = () => { try { return localStorage.getItem("lingualava.apikey") || ""; } catch (e) { return ""; } };
+  const aiKey = () => lsGet(AKEY) || "";
   const aiModel = () => S.settings.aiModel || "claude-opus-5-5";
   function chatSystem(level, sc) {
     const pt = S.current === "pt", city = pt ? "Lisbon" : "London";
@@ -886,6 +935,7 @@ If the gender of the learner matters for an agreement and you do not know it, ac
     ${sec("Profil & langue")}
     <section class="grid-2">
       <div class="card glass pop"><h3>👤 Profil</h3><label class="field"><span>Prénom</span><input id="setName" value="${esc(S.name)}" maxlength="30"></label>
+        <button class="btn ghost" data-act="profiles">👥 Changer de profil ou en ajouter un (${profiles().length})</button>
         <h3>🌍 Langue active</h3><div class="choice-row">${Object.values(DATA).map(d => opt("setLang", d.code, S.current, `${d.flag} ${d.name}`)).join("")}</div>
         <h3>🗺️ Variante (${LD().name})</h3><div class="choice-row">${Object.entries(LD().variants).map(([k, v]) => opt("setVariant", k, l.variant, v.label)).join("")}</div>
         <p class="tiny muted">La variante choisit la voix et le mot affiché en premier quand les deux pays diffèrent.</p></div>
@@ -1318,12 +1368,23 @@ If the gender of the learner matters for an agreement and you do not know it, ac
     aiSave: () => {
       const k = $("#aiKeyIn").value.trim(), m = $("#aiModelIn").value;
       if (k && !/^sk-ant-/.test(k)) { toast("⚠️ Une clé API Claude commence par « sk-ant- »"); return; }
-      if (k) { try { localStorage.setItem("lingualava.apikey", k); } catch (e) { } }
+      if (k) lsSet(AKEY, k);
       S.settings.aiModel = m; save();
       if (!aiKey()) { toast("Colle d'abord ta clé"); return; }
       toast("✅ Réglages IA enregistrés"); route();
     },
-    aiForget: () => { if (confirm("Supprimer la clé API de ce navigateur ?")) { try { localStorage.removeItem("lingualava.apikey"); } catch (e) { } route(); } },
+    aiForget: () => { if (confirm("Supprimer la clé API de ce navigateur ?")) { lsDel(AKEY); route(); } },
+    profiles: () => profilesModal(),
+    profSwitch: (el) => { if (el.dataset.v === PID) return closeModal(); switchProfile(el.dataset.v); },
+    profAdd: () => {
+      const id = "p" + Date.now().toString(36), list = profiles();
+      list.push({ id, name: "" }); lsSet(PKEY, JSON.stringify(list)); switchProfile(id);
+    },
+    profDelete: (el) => {
+      const list = profiles(), p = list.find(x => x.id === el.dataset.v); if (!p || p.id === PID) return;
+      if (!confirm(`Supprimer le profil « ${p.name || "Nouveau profil"} » et toute sa progression ? C'est définitif.`)) return;
+      lsDel(stateKey(p.id)); lsDel(apiKeyKey(p.id)); lsSet(PKEY, JSON.stringify(list.filter(x => x.id !== p.id))); profilesModal();
+    },
     newsRefresh: () => { const b = $("#newsList"); if (b) b.innerHTML = '<div class="news-skel"></div><div class="news-skel"></div>'; loadNews(true); },
     newsOpen: (el, e) => { const l = L(); l.newsRead = l.newsRead || {}; if (!l.newsRead[el.dataset.v]) { l.newsRead[el.dataset.v] = E.todayStr(); addXP(3); save(); renderTop(); } window.open(el.dataset.v, "_blank", "noopener"); },
     cquiz: (el) => quizAnswer(+el.dataset.v),

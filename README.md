@@ -17,6 +17,10 @@ Aucune installation : c'est du HTML/CSS/JavaScript pur.
 
 Tes progrès sont enregistrés dans le navigateur. Pense à faire **Réglages → Exporter mes progrès** de temps en temps (et Importer sur un autre ordinateur).
 
+## 👥 Profils
+
+Chaque personne a sa propre progression (niveau, leçons, révisions, série, badges, clé API), même sur le même ordinateur. Change de profil avec ton prénom en haut à droite, ou donne à chacun son lien personnel : ajoute `?profil=Prénom` à l'adresse de l'appli (par exemple `index.html?profil=Etienne`). Le profil est créé à la première visite, puis rouvert à chaque fois.
+
 ## 🎯 Évaluation du niveau
 
 Un **test adaptatif** inspiré de Linguaskill et du Duolingo English Test :

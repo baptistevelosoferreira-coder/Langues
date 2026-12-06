@@ -636,3 +636,16 @@ code { background: var(--card-strong); padding: 1px 6px; border-radius: 6px; }
 .l0, .l1 { color: #5a2410 !important; }
 @media (max-width: 900px) { .home-split, .cont-grid { grid-template-columns: 1fr; } }
 .col-btns { flex-direction: column; align-items: stretch; } .col-btns .btn { justify-content: flex-start; }
+
+/* ---------------- Profils ---------------- */
+.av { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font: 700 .85rem var(--font-h); flex-shrink: 0; }
+.av.big { width: 46px; height: 46px; font-size: 1.3rem; box-shadow: 0 4px 12px rgba(176, 51, 92, .3); }
+.prof-pill { padding-left: 6px; }
+.profiles { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; }
+.prof { display: flex; gap: 8px; align-items: center; }
+.prof-main { flex: 1; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 18px; border: 2px solid var(--border); background: var(--card); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: transform .2s, border-color .2s; }
+.prof-main:hover { transform: translateX(4px); border-color: var(--primary); }
+.prof-main span { display: flex; flex-direction: column; }
+.prof.me .prof-main { border-color: var(--primary); background: var(--soft); }
+.btn.sm { padding: 8px 12px; }
+@media (max-width: 760px) { .prof-pill span:not(.av) { display: none; } }
